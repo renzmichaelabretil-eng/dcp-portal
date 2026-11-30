@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $root = dirname(__DIR__);
 $sqlitePath = $argv[1] ?? ($root . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'dcp_monitor.sqlite');
 $outputPath = $argv[2] ?? ($root . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'dcp_monitor_hostinger.sql');

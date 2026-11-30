@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/../lib/inventory_importer.php';
 $path=trim((string)($argv[1]??''));
 if($path===''){$path=(string)(getenv('INVENTORY_FILE')?:'');}

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/../lib/xlsx_reader.php';
 $path = $argv[1] ?? '';
 $sheets = xlsxReadSheets($path, ['Stakeholder Profile','Equipment','ISP Account','ISP Speed Test Results']);

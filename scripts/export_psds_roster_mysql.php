@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__.'/../includes/district-psds.php';
 $path=__DIR__.'/../outputs/district-psds-database-update.sql';
 $sql="CREATE TABLE IF NOT EXISTS district_supervisor_assignments (district_key VARCHAR(100) NOT NULL PRIMARY KEY,supervisor_name VARCHAR(255) NULL,personnel_id INT NULL,central_school_id INT NULL,designation_note VARCHAR(255) NULL,source_reference VARCHAR(255) NOT NULL,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);\nSTART TRANSACTION;\n";

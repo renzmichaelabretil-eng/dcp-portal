@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__.'/../lib/scheduler.php';
 function verify(bool $ok,string $message):void { if(!$ok){throw new RuntimeException($message);} }
 function rejected(callable $fn):void { try{$fn();}catch(InvalidArgumentException $e){return;} throw new RuntimeException('Invalid input accepted'); }

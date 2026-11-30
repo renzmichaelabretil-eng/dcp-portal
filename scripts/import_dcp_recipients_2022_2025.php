@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/../lib/db.php';
 
 $source = $argv[1] ?? (__DIR__ . '/../data/dcp_recipients_2022_2025.json');
