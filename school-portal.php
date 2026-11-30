@@ -86,30 +86,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         schoolPortalRedirect('school-portal.php');
     }
 
-    if ($action === 'request_school_setup_link') {
-        $email = normalizeSchoolPortalEmail((string)($_POST['school_setup_email'] ?? $_POST['email'] ?? ''));
-        $account = ensureSchoolPortalAccount($pdo, $email);
-        if (!$account) {
-            schoolPortalFlash('Use the school login email assigned by the ICT administrator, or the official School ID email such as 303380@deped.gov.ph.', 'error');
-            schoolPortalRedirect('school-portal.php');
-        }
-        if ((int)$account['is_active'] !== 1) {
-            schoolPortalFlash('This school portal account is disabled. Please contact the ICT admin.', 'error');
-            schoolPortalRedirect('school-portal.php');
-        }
-        $token = createSchoolPortalPasswordToken($pdo, (int)$account['id']);
-        $setupUrl = schoolPortalPasswordSetupUrl($token['token']);
-        $sent = sendSchoolPortalPasswordSetupEmail((string)$account['email'], (string)$account['school_name'], $setupUrl, (string)$token['expires_at']);
-        if ($sent) {
-            schoolPortalFlash('A password setup link was sent to ' . $account['email'] . '. Please check the school email inbox.');
-        } elseif (schoolPortalIsLocalRequest()) {
-            schoolPortalFlash('Local email sending is not configured. Test setup link: ' . $setupUrl);
-        } else {
-            schoolPortalFlash('The setup link could not be emailed. Please contact the ICT admin to check mail settings.', 'error');
-        }
-        schoolPortalRedirect('school-portal.php');
-    }
-
     if ($action === 'complete_school_password_setup') {
         $tokenValue = trim((string)($_POST['setup_token'] ?? ''));
         $password = (string)($_POST['setup_password'] ?? '');
@@ -548,21 +524,6 @@ if (empty($_SESSION['school_authenticated'])):
           <label for="school_login_password">Password</label>
           <input required id="school_login_password" type="password" name="school_login_password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
           <button class="btn" type="submit" style="margin-top:14px;width:100%">Sign In</button>
-        </form>
-        <form method="post" class="panel school-login-panel">
-          <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>">
-          <input type="hidden" name="action" value="request_school_setup_link">
-          <input class="autofill-decoy" type="text" name="new_username" autocomplete="username" tabindex="-1" aria-hidden="true">
-          <input class="autofill-decoy" type="password" name="new_password" autocomplete="new-password" tabindex="-1" aria-hidden="true">
-          <h2>First-time access</h2>
-          <p class="subtitle">Enter the school login email assigned by the ICT administrator. We will send a secure password setup link.</p>
-          <label for="school_setup_email">School email</label>
-          <input required id="school_setup_email" type="email" name="school_setup_email" placeholder="303380@deped.gov.ph" autocomplete="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
-          <div class="summary-strip" style="margin:14px 0">
-            <span class="summary-chip">Link expires in 24 hours</span>
-            <span class="summary-chip">Official email only</span>
-          </div>
-          <button class="btn secondary" type="submit" style="margin-top:14px;width:100%">Send Setup Link</button>
         </form>
       </div>
       <?php endif; ?>
