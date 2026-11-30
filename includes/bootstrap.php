@@ -54,7 +54,7 @@ function dcpStyles(): void
 function dcpScripts(bool $loginOnly = false): void
 {
     $base = DCP_ROOT . '/assets/js/';
-    $files = $loginOnly ? ['portal-ui.js'] : ['crud-modal.js', 'table-pagination.js', 'upload-progress.js', 'portal-feedback.js', 'portal-ui.js', 'portal-tables.js', 'serial-lookup.js'];
+    $files = $loginOnly ? ['portal-ui.js'] : ['crud-modal.js', 'table-pagination.js', 'upload-progress.js', 'portal-feedback.js', 'portal-ui.js', 'portal-tables.js', 'serial-lookup.js', 'package-picker.js'];
     foreach ($files as $file) {
         echo '<script src="assets/js/' . $file . '?v=' . dcpAssetVersion($base . $file) . '"></script>' . PHP_EOL;
     }

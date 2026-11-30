@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 $selectedDevice = trim((string)($_GET['device'] ?? ''));
-$deviceSummaryRows = $pdo->query(divisionDeviceTotalsSql())->fetchAll();
+$deviceSummaryRows = cachedDeviceRows($pdo, divisionDeviceTotalsSql());
 $validDeviceTypes = array_column($deviceSummaryRows, 'device_type');
 if ($selectedDevice !== '' && !in_array($selectedDevice, $validDeviceTypes, true)) {
     $selectedDevice = '';
 }
 
-$schoolDeviceRows = $pdo->query(divisionDeviceSchoolTotalsSql())->fetchAll();
+$schoolDeviceRows = cachedDeviceRows($pdo, divisionDeviceSchoolTotalsSql());
 if ($selectedDevice !== '') {
     $schoolDeviceRows = array_values(array_filter(
         $schoolDeviceRows,
@@ -24,8 +24,8 @@ $shownValue = array_sum(array_map(static fn(array $row): float => (float)$row['t
 <section class="panel">
   <div class="panel-head">
     <div>
-      <h2><?= $selectedDevice !== '' ? e($selectedDevice).' by school' : 'All device types by school' ?></h2>
-      <p class="subtitle">Every device group is listed with the schools that currently have recorded serialized assets.</p>
+      <h2><?= $selectedDevice !== '' ? e($selectedDevice).' by school' : 'Division devices' ?></h2>
+      <p class="subtitle">Serialized devices recorded across the division. The complete report lists every school and device type.</p>
     </div>
     <div class="actions">
       <a class="btn secondary" href="index.php?page=dashboard">← Dashboard</a>
@@ -54,7 +54,27 @@ $shownValue = array_sum(array_map(static fn(array $row): float => (float)$row['t
   </div>
 </section>
 
-<?php if (!$schoolDeviceRows): ?>
+<?php if ($selectedDevice === ''): ?>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Device types</h2><p class="subtitle">Choose a device type to see the schools that hold it.</p></div></div>
+    <div class="table-wrap"><table data-no-pagination>
+      <thead><tr><th>Device Type</th><th>Total Devices</th><th>Schools</th><th>Serviceable</th><th>Needs Attention</th><th>Recorded Value</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($deviceSummaryRows as $row): $typeUrl = 'index.php?' . http_build_query(['page' => 'division-devices', 'device' => $row['device_type']]); ?>
+        <tr>
+          <td><a class="school-name" href="<?= e($typeUrl) ?>"><?= e($row['device_type']) ?></a></td>
+          <td><strong><?= number_format((int)$row['total_devices']) ?></strong></td>
+          <td><?= number_format((int)$row['school_count']) ?></td>
+          <td><?= number_format((int)$row['serviceable_devices']) ?></td>
+          <td><?= number_format((int)$row['attention_devices']) ?></td>
+          <td>₱<?= number_format((float)$row['total_value'], 2) ?></td>
+          <td><a class="btn secondary small" href="<?= e($typeUrl) ?>">View schools</a></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+  </section>
+<?php elseif (!$schoolDeviceRows): ?>
   <section class="panel"><div class="empty">No school device records match the selected device type.</div></section>
 <?php else: ?>
   <?php $currentDevice = null; foreach ($schoolDeviceRows as $row): ?>

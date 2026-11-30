@@ -43,6 +43,38 @@ function requestReturnUrl(string $fallback): string {
 function withReturnUrl(string $url, string $returnUrl): string {
     return $url . (str_contains($url, '?') ? '&' : '?') . 'return_url=' . rawurlencode($returnUrl);
 }
+/**
+ * Runs a device-classification query, reusing the last result while the
+ * asset and school columns it depends on are unchanged. The checksum costs
+ * ~0.1s; the classification itself costs 1-2s on 60k assets.
+ */
+function cachedDeviceRows(PDO $pdo, string $sql): array {
+    static $signature = null;
+    if ($signature === null) {
+        $assets = $pdo->query('SELECT COUNT(*),COALESCE(SUM(CRC32(CONCAT_WS("|",id,school_id,item_type,model,specifications,condition_status,acquisition_cost))),0) FROM receipt_assets')->fetch(PDO::FETCH_NUM);
+        $schools = $pdo->query('SELECT COUNT(*),COALESCE(SUM(CRC32(CONCAT_WS("|",id,school_id,school_name,area,district))),0) FROM schools')->fetch(PDO::FETCH_NUM);
+        $signature = implode(':', array_merge($assets, $schools));
+    }
+    $dir = __DIR__ . '/data/cache';
+    $file = $dir . '/devices-' . md5($sql) . '.json';
+    $cached = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    if (is_array($cached) && ($cached['signature'] ?? '') === $signature && is_array($cached['rows'] ?? null)) {
+        return $cached['rows'];
+    }
+    $rows = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    if (is_dir($dir) || @mkdir($dir, 0775, true)) {
+        @file_put_contents($file . '.tmp', json_encode(['signature' => $signature, 'rows' => $rows]));
+        @rename($file . '.tmp', $file);
+    }
+    return $rows;
+}
+/** Package options for the school that owns $receiptId (empty when none is selected). */
+function schoolPackageOptions(PDO $pdo, int $receiptId): array {
+    if ($receiptId < 1) { return []; }
+    $stmt = $pdo->prepare('SELECT r.id,r.program_year,r.package_type,s.school_name,s.school_id,(SELECT COUNT(*) FROM receipt_assets a WHERE a.receipt_id=r.id) asset_count FROM receipts r JOIN schools s ON s.id=r.school_id WHERE r.school_id=(SELECT school_id FROM receipts WHERE id=?) ORDER BY r.program_year DESC,r.package_type');
+    $stmt->execute([$receiptId]);
+    return $stmt->fetchAll();
+}
 function divisionDeviceTotalsSql(): string {
     return '
         SELECT
@@ -1642,6 +1674,17 @@ if (($_GET['action'] ?? '') === 'lookup_serial') {
     dcpSendJson(dcpSerialLookup($pdo, (string)($_GET['serial'] ?? '')));
 }
 
+// Packages for one school, used by the asset forms instead of embedding all receipts.
+if (($_GET['action'] ?? '') === 'school_packages') {
+    if ($currentAdminId < 1) { dcpSendJson(['status'=>'error','message'=>'Admin sign-in required.'], 403); }
+    $stmt = $pdo->prepare('SELECT r.id,r.program_year,r.package_type,s.school_name FROM receipts r JOIN schools s ON s.id=r.school_id WHERE s.school_id=? ORDER BY r.program_year DESC,r.package_type');
+    $stmt->execute([trim((string)($_GET['school'] ?? ''))]);
+    $rows = $stmt->fetchAll();
+    $schoolName = (string)($rows[0]['school_name'] ?? '');
+    if ($schoolName === '') { $nameStmt = $pdo->prepare('SELECT school_name FROM schools WHERE school_id=?'); $nameStmt->execute([trim((string)($_GET['school'] ?? ''))]); $schoolName = (string)($nameStmt->fetchColumn() ?: ''); }
+    dcpSendJson(['status'=>'ok','school_name'=>$schoolName,'packages'=>array_map(static fn(array $r): array => ['value'=>(string)$r['id'],'text'=>$r['program_year'].' · '.$r['package_type']], $rows)]);
+}
+
 if (($_GET['action'] ?? '') === 'download_bulk_template') {
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="DCP-Bulk-Upload-Template.csv"');
@@ -2173,7 +2216,7 @@ $pageTitles = [
         $maxSchools = $schoolTotals ? max(1,max($schoolTotals)) : 1;
         $typeTotals = array_map(fn($r) => (int) $r['recipient_schools'], $packageTypes);
         $maxTypeSchools = $typeTotals ? max($typeTotals) : 1;
-        $packageColors = ['#176B87','#1B998B','#EC8F3C','#7E57C2','#C65353','#4C78A8','#72A24D','#B279A2'];
+        $packageColors = ['#0d4f2d','#1f8a50','#f5c242','#5bb37f','#b8860b','#2d6a4f','#95d5b2','#7a8a80'];
         $totalTypeEntries = array_sum(array_map(fn($r) => (int)$r['receipt_entries'], $packageTypes));
         $donutStops = [];
         $donutPosition = 0.0;
@@ -2188,8 +2231,8 @@ $pageTitles = [
         $packageDonutGradient = $donutStops ? 'conic-gradient('.implode(',',$donutStops).')' : '#dfe7e9';
         $largestProjectUnits = array_map(static fn(array $project):int => (int)$project['units'], $largestProjects);
         $maxLargestProjectUnits = $largestProjectUnits ? max(1,max($largestProjectUnits)) : 1;
-        $projectColors = ['#188f83','#3d7fa6','#e5a91d','#d06b55','#8b4769','#6c8587'];
-        $divisionDeviceRows = $pdo->query(divisionDeviceTotalsSql())->fetchAll();
+        $projectColors = ['#0d4f2d','#1f8a50','#f5c242','#5bb37f','#b8860b','#7a8a80'];
+        $divisionDeviceRows = cachedDeviceRows($pdo, divisionDeviceTotalsSql());
         $divisionDeviceTotal = array_sum(array_map(static fn(array $row): int => (int)$row['total_devices'], $divisionDeviceRows));
         $divisionDeviceGroups = count($divisionDeviceRows);
         $divisionDeviceMax = $divisionDeviceRows ? max(1, max(array_map(static fn(array $row): int => (int)$row['total_devices'], $divisionDeviceRows))) : 1;
@@ -3031,7 +3074,9 @@ $pageTitles = [
 
     <?php elseif ($page === 'asset-bulk-upload'):
         $selectedReceipt=(int)(filter_input(INPUT_GET,'receipt_id',FILTER_VALIDATE_INT)?:0);
-        $receiptOptions=$pdo->query('SELECT r.id,r.program_year,r.package_type,s.school_name,s.school_id,(SELECT COUNT(*) FROM receipt_assets a WHERE a.receipt_id=r.id) asset_count FROM receipts r JOIN schools s ON s.id=r.school_id ORDER BY s.school_name,r.program_year DESC,r.package_type')->fetchAll();
+        $receiptOptions=schoolPackageOptions($pdo,$selectedReceipt);
+        $schoolChoices=$pdo->query('SELECT school_id,school_name FROM schools ORDER BY school_id')->fetchAll();
+        $selectedSchoolCode=(string)($receiptOptions[0]['school_id']??'');
         $selectedPackage=null;
         if($selectedReceipt){foreach($receiptOptions as $option){if((int)$option['id']===$selectedReceipt){$selectedPackage=$option;break;}}}
         $assetBulkReturnUrl=requestReturnUrl($selectedPackage?'index.php?page=school-profile&id='.(int)$pdo->query('SELECT school_id FROM receipts WHERE id='.(int)$selectedReceipt)->fetchColumn().'&section=assets':'index.php?page=asset-bulk-upload'.($selectedReceipt?'&receipt_id='.$selectedReceipt:''));
@@ -3039,10 +3084,13 @@ $pageTitles = [
       <section class="panel">
         <div class="panel-head"><div><h2>Import multiple items into one package</h2><p class="subtitle">Choose the package once; every CSV row will be linked to that package and school.</p></div><a class="btn secondary" href="index.php?action=download_asset_template">Download Asset CSV Template</a></div>
         <?php if($selectedPackage): ?><div class="summary-strip"><span class="summary-chip"><strong><?= e($selectedPackage['school_name']) ?></strong> · <?= e($selectedPackage['school_id']) ?></span><span class="summary-chip"><strong><?= e((string)$selectedPackage['program_year']) ?></strong> · <?= e($selectedPackage['package_type']) ?></span><span class="summary-chip"><strong><?= number_format((int)$selectedPackage['asset_count']) ?></strong> assets currently recorded</span></div><?php endif; ?>
-        <form method="post" enctype="multipart/form-data">
+        <datalist id="asset-school-ids"><?php foreach($schoolChoices as $schoolChoice): ?><option value="<?= e($schoolChoice['school_id']) ?>"><?= e($schoolChoice['school_name']) ?></option><?php endforeach; ?></datalist>
+        <form method="post" enctype="multipart/form-data" data-school-picker>
           <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="bulk_upload_assets"><input type="hidden" name="return_url" value="<?= e($assetBulkReturnUrl) ?>">
           <div class="form-grid">
-            <div class="wide"><label>Target school package *</label><select required name="receipt_id"><option value="">Select one package</option><?php foreach($receiptOptions as $option): ?><option value="<?= $option['id'] ?>" <?= $selectedReceipt===(int)$option['id']?'selected':'' ?>><?= e($option['school_name'].' · '.$option['school_id'].' · '.$option['program_year'].' · '.$option['package_type'].' · '.$option['asset_count'].' assets') ?></option><?php endforeach; ?></select></div>
+            <div><label>School ID *</label><input required class="school-id-entry" list="asset-school-ids" value="<?= e($selectedSchoolCode) ?>" autocomplete="off" placeholder="Type or scan School ID"></div>
+            <div><label>Selected school</label><input class="school-name-display" value="" readonly placeholder="Enter a valid School ID"></div>
+            <div class="wide"><label>Target school package *</label><select required name="receipt_id" class="school-package-select" data-selected="<?= $selectedReceipt ?>"><option value="">Enter School ID first</option><?php foreach($receiptOptions as $option): ?><option value="<?= $option['id'] ?>" data-school-code="<?= e($option['school_id']) ?>" data-school-name="<?= e($option['school_name']) ?>" <?= $selectedReceipt===(int)$option['id']?'selected':'' ?>><?= e($option['program_year'].' · '.$option['package_type']) ?></option><?php endforeach; ?></select><small class="field-hint package-picker-status">Only packages belonging to the School ID will be shown.</small></div>
             <div class="wide"><label>Asset CSV file *</label><input required type="file" name="csv_file" accept=".csv,text/csv"></div>
           </div>
           <div class="actions" style="margin-top:18px"><button class="btn" type="submit">Upload Assets to Package</button><a class="btn secondary" href="<?= e($assetBulkReturnUrl) ?>"><?= $selectedPackage?'Return to School':'Cancel' ?></a></div>
@@ -3058,7 +3106,7 @@ $pageTitles = [
         $assetId=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT);$asset=null;
         if($assetId){$stmt=$pdo->prepare('SELECT * FROM receipt_assets WHERE id=?');$stmt->execute([$assetId]);$asset=$stmt->fetch();}
         $selectedReceipt=(int)($asset['receipt_id']??filter_input(INPUT_GET,'receipt_id',FILTER_VALIDATE_INT)?:0);
-        $receiptOptions=$pdo->query('SELECT r.id,r.program_year,r.package_type,s.school_name,s.school_id FROM receipts r JOIN schools s ON s.id=r.school_id ORDER BY s.school_name,r.program_year DESC,r.package_type')->fetchAll();
+        $receiptOptions=schoolPackageOptions($pdo,$selectedReceipt);
         $schoolChoices=$pdo->query('SELECT school_id,school_name FROM schools ORDER BY school_id')->fetchAll();
         $assetMode=$asset?'individual':(($_GET['mode']??'individual')==='bulk'?'bulk':'individual');
         $selectedSchoolCode='';
@@ -3147,26 +3195,6 @@ $pageTitles = [
       })();
       </script>
       <?php endif; ?>
-      <script>
-      (()=>{
-        document.querySelectorAll('[data-school-picker]').forEach(form=>{
-          const schoolInput=form.querySelector('.school-id-entry'),schoolName=form.querySelector('.school-name-display'),packageSelect=form.querySelector('.school-package-select'),status=form.querySelector('.package-picker-status');
-          if(!schoolInput||!packageSelect)return;
-          const packages=[...packageSelect.options].filter(option=>option.dataset.schoolCode).map(option=>({value:option.value,schoolCode:option.dataset.schoolCode,schoolName:option.dataset.schoolName,text:option.textContent}));
-          const selected=packageSelect.dataset.selected;
-          const update=()=>{
-            const code=schoolInput.value.trim().toLowerCase(),matches=packages.filter(item=>item.schoolCode.toLowerCase()===code),oldValue=packageSelect.value||selected;
-            packageSelect.innerHTML='';
-            const prompt=document.createElement('option');prompt.value='';prompt.textContent=code?(matches.length?'Select this school’s package':'No package found for this School ID'):'Enter School ID first';packageSelect.appendChild(prompt);
-            matches.forEach(item=>{const option=document.createElement('option');option.value=item.value;option.textContent=item.text;if(item.value===oldValue)option.selected=true;packageSelect.appendChild(option);});
-            schoolName.value=matches[0]?.schoolName||'';
-            status.textContent=matches.length?`${matches.length} package record${matches.length===1?'':'s'} available for ${matches[0].schoolName}.`:(code?'School ID not found or this school has no package record.':'Only packages belonging to the School ID will be shown.');
-            if(matches.length===1&&!packageSelect.value)packageSelect.value=matches[0].value;
-          };
-          schoolInput.addEventListener('input',update);schoolInput.addEventListener('change',update);update();
-        });
-      })();
-      </script>
 
     <?php elseif ($page === 'reports'):
         $annual=$pdo->query('SELECT r.program_year,COUNT(*) ledger_entries,COUNT(DISTINCT r.school_id) schools,SUM(r.quantity) packages FROM receipts r GROUP BY r.program_year ORDER BY r.program_year DESC')->fetchAll();

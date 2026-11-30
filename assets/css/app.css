@@ -1,12 +1,7 @@
-@font-face { font-family:"Montserrat"; src:url("../fonts/montserrat-400.ttf") format("truetype"); font-style:normal; font-weight:400; font-display:swap; }
-@font-face { font-family:"Montserrat"; src:url("../fonts/montserrat-500.ttf") format("truetype"); font-style:normal; font-weight:500; font-display:swap; }
-@font-face { font-family:"Montserrat"; src:url("../fonts/montserrat-600.ttf") format("truetype"); font-style:normal; font-weight:600; font-display:swap; }
-@font-face { font-family:"Montserrat"; src:url("../fonts/montserrat-700.ttf") format("truetype"); font-style:normal; font-weight:700; font-display:swap; }
-@font-face { font-family:"Montserrat"; src:url("../fonts/montserrat-800.ttf") format("truetype"); font-style:normal; font-weight:800; font-display:swap; }
 @font-face { font-family:"Material Symbols Rounded"; src:url("../fonts/material-symbols-rounded.woff2") format("woff2"); font-style:normal; font-weight:400; font-display:block; }
 
 :root {
-  --font-ui: "Montserrat", "Segoe UI", Arial, sans-serif;
+  --font-ui: "Segoe UI", Arial, sans-serif;
   --forest: #173f32;
   --forest-deep: #0d2b22;
   --moss: #52765b;
@@ -3258,3 +3253,12 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
 /* Google sign-in keeps Google's light button style (branding requirement) */
 .btn.google-school-login-button,.btn.google-school-login-button:hover { color:#1f1f1f!important; background:#fff!important; border:1px solid #747775!important; }
 .btn.google-school-login-button:hover { background:#f6f8f6!important; }
+
+/* Charts use the logo palette */
+.year-bar-column .year-bar,.year-bar-column:nth-child(3n+2) .year-bar,.year-bar-column:nth-child(3n) .year-bar { background:linear-gradient(180deg,#2fa565,#0d4f2d)!important; box-shadow:none!important; }
+.year-bar-column:hover .year-bar { background:linear-gradient(180deg,#f5c242,#d9a21f)!important; }
+.chart-caption span { background:var(--brand-green)!important; }
+.donut-chart { background:conic-gradient(var(--brand-green) calc(var(--coverage)*1%),#e3ece5 0)!important; }
+.donut-chart.package-mix { background:var(--donut-gradient,#e3ece5)!important; }
+.area-donut { --progress-color:var(--brand-green); }
+.donut-value,.area-donut strong { color:var(--brand-deep)!important; }
