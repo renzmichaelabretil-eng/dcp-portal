@@ -475,10 +475,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     }
     $username = trim((string)($_POST['username'] ?? ''));
     $password = (string)($_POST['password'] ?? '');
+    $lockedMinutes = loginLockedMinutes($pdo, 'admin', $username);
+    if ($lockedMinutes > 0) {
+        $_SESSION['login_error'] = loginLockedMessage($lockedMinutes);
+        redirect('admin-login.php');
+    }
     $stmt = $pdo->prepare('SELECT * FROM admin_users WHERE LOWER(username)=LOWER(?) AND is_active=1 LIMIT 1');
     $stmt->execute([$username]);
     $admin = $stmt->fetch();
     if ($admin && password_verify($password, (string)$admin['password_hash'])) {
+        clearLoginFailures($pdo, 'admin', $username);
         session_regenerate_id(true);
         $_SESSION['authenticated'] = true;
         $_SESSION['admin_id'] = (int)$admin['id'];
@@ -489,6 +495,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
         flash('Welcome back, ' . $_SESSION['admin_name'] . '.');
         redirect('index.php');
     }
+    recordLoginFailure($pdo, 'admin', $username);
     $_SESSION['login_error'] = 'Incorrect username or password.';
     redirect('admin-login.php');
 }

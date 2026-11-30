@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/login_throttle.php';
+
 /**
  * SQL predicate for package names that belong in DCP coverage monitoring.
  * Generic historical names such as "BATCH 29" are DCP packages. Funding source
@@ -230,11 +232,6 @@ function schoolOfficialEmail(?string $schoolCode): string
 {
     $schoolCode = trim((string) $schoolCode);
     return strtolower($schoolCode . '@deped.gov.ph');
-}
-
-function defaultSchoolPortalPassword(string $schoolCode): string
-{
-    return trim($schoolCode) . '@DepEd!';
 }
 
 /**
@@ -494,11 +491,11 @@ function dbCreateIndex(PDO $pdo, string $name, string $table, array $columns, bo
     $pdo->exec($sql);
 }
 
-function defaultAdminPasswordHash(): string
-{
-    return password_hash('HumanKind1999!', PASSWORD_DEFAULT);
-}
-
+/**
+ * On a brand-new install only, create the first admin with a random password
+ * and save it to data/initial-admin-password.txt (not web-accessible).
+ * Sign in, change the password under Admin Users, then delete that file.
+ */
 function seedAdminUsers(PDO $pdo): void
 {
     $count = (int) $pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
@@ -506,8 +503,18 @@ function seedAdminUsers(PDO $pdo): void
         return;
     }
 
+    $password = rtrim(strtr(base64_encode(random_bytes(15)), '+/', '-_'), '=');
     $stmt = $pdo->prepare('INSERT INTO admin_users (username,display_name,password_hash,is_active) VALUES (?,?,?,1)');
-    $stmt->execute(['admin', 'Administrator', defaultAdminPasswordHash()]);
+    $stmt->execute(['admin', 'Administrator', password_hash($password, PASSWORD_DEFAULT)]);
+    @file_put_contents(
+        __DIR__ . '/../data/initial-admin-password.txt',
+        "First admin account for this install
+Username: admin
+Password: {$password}
+
+Change this password after signing in, then delete this file.
+"
+    );
 }
 
 function seedSchoolPortalAccounts(PDO $pdo): void
@@ -638,6 +645,7 @@ function runDatabaseMaintenance(PDO $pdo): void
     migrate($pdo);
     ensureSchoolDataValidationTable($pdo);
     seedAdminUsers($pdo);
+    ensureLoginAttemptsTable($pdo);
     seedSchools($pdo);
     seedSchoolPortalAccounts($pdo);
     reconcileKnownDcpAssetPackages($pdo);

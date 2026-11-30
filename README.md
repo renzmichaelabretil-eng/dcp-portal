@@ -36,3 +36,12 @@ The portal uses stable root entry points with internally organized page modules.
 
 See [the structural refactor record](docs/REFACTOR-2026-09-05.md) for compatibility
 and verification details.
+
+## Sign-in security
+
+- A brand-new install creates one `admin` account with a random password, saved to
+  `data/initial-admin-password.txt` (blocked from the web). Sign in, change it under
+  Admin Users, then delete that file. Existing installs are not affected.
+- Five failed sign-ins for the same account within 15 minutes lock that account for the
+  rest of the window; twenty failures from one IP address lock that address. Attempts are
+  stored in the `login_attempts` table and pruned after a day.

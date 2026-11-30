@@ -139,8 +139,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'school_login') {
         $email = normalizeSchoolPortalEmail((string)($_POST['school_login_email'] ?? $_POST['email'] ?? ''));
         $password = (string)($_POST['school_login_password'] ?? $_POST['password'] ?? '');
+        $lockedMinutes = loginLockedMinutes($pdo, 'school', $email);
+        if ($lockedMinutes > 0) {
+            schoolPortalFlash(loginLockedMessage($lockedMinutes), 'error');
+            schoolPortalRedirect('school-portal.php');
+        }
         $account = ensureSchoolPortalAccount($pdo, $email);
         if (!$account || (int)$account['is_active'] !== 1) {
+            recordLoginFailure($pdo, 'school', $email);
             schoolPortalFlash('School portal account was not found or is disabled.', 'error');
             schoolPortalRedirect('school-portal.php');
         }
@@ -149,9 +155,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             schoolPortalRedirect('school-portal.php');
         }
         if (!password_verify($password, (string)$account['password_hash'])) {
+            recordLoginFailure($pdo, 'school', $email);
             schoolPortalFlash('Incorrect email or password.', 'error');
             schoolPortalRedirect('school-portal.php');
         }
+        clearLoginFailures($pdo, 'school', $email);
         session_regenerate_id(true);
         $_SESSION['school_authenticated'] = true;
         $_SESSION['school_account_id'] = (int)$account['id'];
