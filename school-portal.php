@@ -487,23 +487,23 @@ if (empty($_SESSION['school_authenticated'])):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>School Portal | School ICT Monitor</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="shortcut icon" type="image/png" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="apple-touch-icon" href="assets/images/favicon/portal.png?v=20260820-5">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/favicon/dcp-192.png?v=20261130">
+  <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
+  <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
 </head>
 <body class="login-page school-login-page">
   <main class="login-shell school-login-shell">
     <section class="login-card school-login-card">
       <aside class="school-login-brand-panel">
-        <div class="school-login-seal system-login-logo"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div>
+        <div class="school-login-seal system-login-logo"><img src="assets/images/dcp-logo-reverse.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div>
         <p class="login-kicker">Schools Division of Leyte</p>
         <h2>School ICT Inventory</h2>
         <p>Maintain your school's equipment, packages, personnel, and connectivity records in one secure digital workspace.</p>
         <div class="school-login-feature-list"><span><i class="material-symbols-rounded" aria-hidden="true">devices</i> Manage ICT equipment directly</span><span><i class="material-symbols-rounded" aria-hidden="true">inventory_2</i> Track DCP and ICT packages</span><span><i class="material-symbols-rounded" aria-hidden="true">groups</i> Maintain personnel records</span><span><i class="material-symbols-rounded" aria-hidden="true">wifi</i> Update internet connectivity</span><span><i class="material-symbols-rounded" aria-hidden="true">check_circle</i> No spreadsheet required</span></div>
       </aside>
       <div class="school-login-content">
-      <div class="login-emblem system-login-logo"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div>
+      <div class="login-emblem system-login-logo"><img src="assets/images/dcp-logo.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div>
       <p class="login-kicker">School Access</p>
       <h1>School Login</h1>
       <p class="subtitle">Sign in with the official DepEd Google account assigned to your school.</p>
@@ -775,16 +775,16 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($school['school_name']) ?> | School Portal</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="shortcut icon" type="image/png" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="apple-touch-icon" href="assets/images/favicon/portal.png?v=20260820-5">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/favicon/dcp-192.png?v=20261130">
+  <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
+  <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
   <?php if(($schoolPortalView??'')==='profile'): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""><?php endif; ?>
 </head>
 <body class="school-portal-app">
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark system-logo-mark"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div><div><strong>School Portal</strong><small><?= e($school['school_id']) ?></small></div></div>
+    <div class="brand"><div class="brand-mark system-logo-mark"><img src="assets/images/dcp-logo-reverse.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div><div><strong>School Portal</strong><small><?= e($school['school_id']) ?></small></div></div>
     <nav class="nav" aria-label="School portal navigation">
       <div class="nav-group"><span class="nav-group-label">Overview</span>
         <a class="<?= $schoolPortalNavClass('dashboard') ?>" href="school-portal.php?view=dashboard"><span class="icon" aria-hidden="true">dashboard</span><span>Dashboard</span></a>

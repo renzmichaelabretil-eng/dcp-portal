@@ -588,6 +588,53 @@ function db(): PDO
         $pdo->exec('PRAGMA journal_mode = WAL');
     }
 
+    dbRunMaintenanceIfDue($pdo);
+    return $pdo;
+}
+
+/** Seconds between routine data clean-ups. Schema changes always run immediately. */
+const DB_MAINTENANCE_INTERVAL = 1800;
+
+/**
+ * Migrations, seeding and data reconciliation used to run on every request,
+ * which added 1-2 seconds to each page. They now run only when this file
+ * changes (new deployment) or when the clean-up interval has passed.
+ */
+function dbRunMaintenanceIfDue(PDO $pdo): void
+{
+    $version = (string) md5_file(__FILE__);
+    $state = [];
+    try {
+        foreach ($pdo->query("SELECT name,value FROM app_meta WHERE name IN ('schema_version','maintained_at')") as $row) {
+            $state[(string) $row['name']] = (string) $row['value'];
+        }
+    } catch (PDOException $error) {
+        $state = [];
+    }
+    $schemaCurrent = ($state['schema_version'] ?? '') === $version;
+    $maintenanceDue = time() - (int) ($state['maintained_at'] ?? 0) >= DB_MAINTENANCE_INTERVAL;
+    if ($schemaCurrent && !$maintenanceDue) {
+        return;
+    }
+
+    // Let one request do the work; others continue unless the schema is still missing.
+    $locked = (int) $pdo->query("SELECT GET_LOCK('dcp_portal_maintenance', " . ($schemaCurrent ? 0 : 30) . ')')->fetchColumn() === 1;
+    if (!$locked) {
+        return;
+    }
+    try {
+        runDatabaseMaintenance($pdo);
+        $pdo->exec('CREATE TABLE IF NOT EXISTS `app_meta` (`name` VARCHAR(64) NOT NULL PRIMARY KEY, `value` TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $save = $pdo->prepare(dbUpsertSql($pdo, 'app_meta', ['name', 'value'], ['name'], ['value']));
+        $save->execute(['schema_version', $version]);
+        $save->execute(['maintained_at', (string) time()]);
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('dcp_portal_maintenance')");
+    }
+}
+
+function runDatabaseMaintenance(PDO $pdo): void
+{
     migrate($pdo);
     ensureSchoolDataValidationTable($pdo);
     seedAdminUsers($pdo);
@@ -596,7 +643,6 @@ function db(): PDO
     reconcileKnownDcpAssetPackages($pdo);
     reconcilePackageAliasDuplicates($pdo);
     reconcileBatch42PackageNames($pdo);
-    return $pdo;
 }
 
 function ensureSchoolDataValidationTable(PDO $pdo): void

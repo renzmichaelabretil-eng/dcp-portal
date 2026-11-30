@@ -171,6 +171,31 @@ function paginationSequence(int $currentPage, int $totalPages): array {
     $items[] = $totalPages;
     return $items;
 }
+/** Reads ?p= and ?per_page= and returns [pageNo, perPage, offset, pages] for a total row count. */
+function serverPagination(int $total, int $defaultPerPage = 50): array {
+    $perPage = (int)($_GET['per_page'] ?? $defaultPerPage);
+    if (!in_array($perPage, [20, 50, 100, 200], true)) { $perPage = $defaultPerPage; }
+    $pages = max(1, (int)ceil($total / $perPage));
+    $pageNo = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
+    return [$pageNo, $perPage, ($pageNo - 1) * $perPage, $pages];
+}
+function renderServerPagination(int $pageNo, int $perPage, int $pages, int $total, string $noun): string {
+    $link = static fn(array $changes): string => '?' . e(http_build_query(array_merge($_GET, $changes)));
+    $offset = ($pageNo - 1) * $perPage;
+    $html = '<div class="pagination modern-pagination"><div class="pagination-summary"><span>Showing ' . ($total ? number_format($offset + 1) : 0) . '–' . number_format(min($offset + $perPage, $total)) . ' of ' . number_format($total) . ' ' . e($noun) . '</span>';
+    $html .= '<label>Rows:<select aria-label="Rows per page" onchange="if(this.value){window.location.href=this.value}">';
+    foreach ([20, 50, 100, 200] as $size) { $html .= '<option value="' . $link(['per_page' => $size, 'p' => 1]) . '"' . ($size === $perPage ? ' selected' : '') . '>' . $size . '</option>'; }
+    $html .= '</select></label></div>';
+    if ($pages > 1) {
+        $html .= '<nav class="pagination-pages" aria-label="' . e(ucfirst($noun)) . ' pages">';
+        $html .= '<a class="pagination-arrow' . ($pageNo <= 1 ? ' disabled" aria-disabled="true"' : '" href="' . $link(['p' => $pageNo - 1]) . '"') . '><span class="button-icon-symbol" aria-hidden="true">chevron_left</span><span class="sr-only">Previous page</span></a>';
+        foreach (paginationSequence($pageNo, $pages) as $item) {
+            $html .= $item === 'ellipsis' ? '<span class="pagination-ellipsis">…</span>' : '<a class="pagination-page' . ($item === $pageNo ? ' active" aria-current="page"' : '"') . ' href="' . $link(['p' => $item]) . '">' . $item . '</a>';
+        }
+        $html .= '<a class="pagination-arrow' . ($pageNo >= $pages ? ' disabled" aria-disabled="true"' : '" href="' . $link(['p' => $pageNo + 1]) . '"') . '><span class="button-icon-symbol" aria-hidden="true">chevron_right</span><span class="sr-only">Next page</span></a></nav>';
+    }
+    return $html . '</div>';
+}
 function statusClass(string $status): string {
     if (str_contains($status, 'No recorded assets in Excel') || str_contains($status, 'Possible duplicate of')) {
         return 'issue';
@@ -457,15 +482,15 @@ if (empty($_SESSION['authenticated'])) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login | School ICT Monitor</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="shortcut icon" type="image/png" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="apple-touch-icon" href="assets/images/favicon/portal.png?v=20260820-5">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/favicon/dcp-192.png?v=20261130">
+  <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
+  <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
 </head>
 <body class="login-page">
   <main class="login-shell portal-choice-shell">
     <section class="login-card portal-choice-card">
-      <div class="login-emblem system-login-logo"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div>
+      <div class="login-emblem system-login-logo"><img src="assets/images/dcp-logo.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div>
       <p class="login-kicker">School ICT Monitoring System</p>
       <h1>Choose your portal</h1>
       <p class="subtitle">Admins manage division records. Schools can view and update their own ICT data directly.</p>
@@ -2000,16 +2025,16 @@ $pageTitles = [
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($title) ?> | School ICT Monitor</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="shortcut icon" type="image/png" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="apple-touch-icon" href="assets/images/favicon/portal.png?v=20260820-5">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/favicon/dcp-192.png?v=20261130">
+  <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
+  <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
   <?php if($page==='school-form'): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""><?php endif; ?>
 </head>
 <body class="<?= $modalMode ? 'admin-modal-page' : '' ?>">
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark system-logo-mark"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div><div><strong>School ICT Monitor</strong><small>Digital resource registry</small></div></div>
+    <div class="brand"><div class="brand-mark system-logo-mark"><img src="assets/images/dcp-logo-reverse.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div><div><strong>School ICT Monitor</strong><small>Digital resource registry</small></div></div>
     <nav class="nav" aria-label="Administration navigation">
       <div class="nav-group">
         <span class="nav-group-label">Overview</span>
@@ -2785,7 +2810,10 @@ $pageTitles = [
         $q=trim((string)($_GET['q']??'')); $year=filter_input(INPUT_GET,'year',FILTER_VALIDATE_INT); $area=trim((string)($_GET['area']??'')); $status=$_GET['status']??''; $functionality=$_GET['functionality']??'';
         $ledgerReturnUrl=currentAdminUrl();
         $where=[];$params=[]; if($q!==''){$where[]='(s.school_name LIKE ? OR s.school_id LIKE ? OR r.package_type LIKE ?)';$params[]="%$q%";$params[]="%$q%";$params[]="%$q%";} if($year){$where[]='r.program_year=?';$params[]=$year;} if($area!==''){$where[]='s.area=?';$params[]=$area;} if($status!==''){$where[]='r.status=?';$params[]=$status;} if($functionality!==''){$where[]='r.functionality_status=?';$params[]=$functionality;}
-        $sql='SELECT r.*,s.school_name,s.school_id code,s.district,s.area FROM receipts r JOIN schools s ON s.id=r.school_id'.($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY r.program_year DESC,r.date_received DESC,r.id DESC';
+        $ledgerFrom=' FROM receipts r JOIN schools s ON s.id=r.school_id'.($where?' WHERE '.implode(' AND ',$where):'');
+        $countStmt=$pdo->prepare('SELECT COUNT(*)'.$ledgerFrom);$countStmt->execute($params);$ledgerTotal=(int)$countStmt->fetchColumn();
+        [$ledgerPageNo,$ledgerPerPage,$ledgerOffset,$ledgerPages]=serverPagination($ledgerTotal,50);
+        $sql='SELECT r.*,s.school_name,s.school_id code,s.district,s.area'.$ledgerFrom.' ORDER BY r.program_year DESC,r.date_received DESC,r.id DESC LIMIT '.$ledgerPerPage.' OFFSET '.$ledgerOffset;
         $stmt=$pdo->prepare($sql);$stmt->execute($params);$rows=$stmt->fetchAll();
         $years=$pdo->query('SELECT DISTINCT program_year FROM receipts ORDER BY program_year DESC')->fetchAll(PDO::FETCH_COLUMN);
         $areas=$pdo->query('SELECT DISTINCT area FROM schools WHERE area <> "" ORDER BY (area+0), area')->fetchAll(PDO::FETCH_COLUMN);
@@ -2798,9 +2826,10 @@ $pageTitles = [
           <select name="functionality"><option value="">All functionality</option><?php foreach(['Functional','Partially Functional','For Repair','Unserviceable','For Replacement','Not Yet Inspected'] as $s): ?><option <?= $functionality===$s?'selected':'' ?>><?= e($s) ?></option><?php endforeach; ?></select>
           <button class="btn" type="submit">Filter</button><a class="btn secondary" href="index.php?action=export<?= $year?'&year='.$year:'' ?>">Export CSV</a>
         </form>
-        <div class="table-wrap"><table><thead><tr><th>Date / Year</th><th>School</th><th>Package</th><th>Qty</th><th>Receipt Status</th><th>Functionality</th><th>Actions</th></tr></thead><tbody>
+        <div class="table-wrap"><table data-no-pagination><thead><tr><th>Date / Year</th><th>School</th><th>Package</th><th>Qty</th><th>Receipt Status</th><th>Functionality</th><th>Actions</th></tr></thead><tbody>
         <?php foreach($rows as $row): ?><tr><td><?= e($row['date_received'] ?: 'Not specified') ?><div class="muted">Program <?= e((string)$row['program_year']) ?></div></td><td><a class="school-name" href="index.php?page=school-profile&id=<?= $row['school_id'] ?>"><?= e($row['school_name']) ?></a><div class="muted"><?= e($row['code'].' · '.$row['district'].($row['area'] !== '' ? ' · Area '.$row['area'] : '')) ?></div></td><td><?= e($row['package_type']) ?><div class="muted"><?= e($row['funding_source'] ?: 'No funding source') ?></div></td><td><?= number_format((int)$row['quantity']) ?></td><td><span class="badge <?= statusClass($row['status']) ?>"><?= e($row['status']) ?></span></td><td><span class="badge <?= statusClass($row['functionality_status']) ?>"><?= e($row['functionality_status']) ?></span></td><td><div class="actions"><a class="btn secondary small" href="<?= e(withReturnUrl('index.php?page=receipt-form&id='.(int)$row['id'],$ledgerReturnUrl)) ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this receipt record?')"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="delete_receipt"><input type="hidden" name="return_url" value="<?= e($ledgerReturnUrl) ?>"><input type="hidden" name="id" value="<?= $row['id'] ?>"><button class="btn danger small">Delete</button></form></div></td></tr><?php endforeach; ?>
         <?php if(!$rows): ?><tr><td colspan="7" class="empty">No package receipts match the current filters.</td></tr><?php endif; ?></tbody></table></div>
+        <?= renderServerPagination($ledgerPageNo,$ledgerPerPage,$ledgerPages,$ledgerTotal,'package receipts') ?>
       </section>
 
     <?php elseif ($page === 'package-recipients'):

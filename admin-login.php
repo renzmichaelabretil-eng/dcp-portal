@@ -19,15 +19,15 @@ unset($_SESSION['login_error']);
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Login | School ICT Monitor</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="shortcut icon" type="image/png" href="assets/images/favicon/portal.png?v=20260820-5">
-  <link rel="apple-touch-icon" href="assets/images/favicon/portal.png?v=20260820-5">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/favicon/dcp-192.png?v=20261130">
+  <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
+  <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
 </head>
 <body class="login-page">
   <main class="login-shell">
     <section class="login-card">
-      <div class="login-emblem system-login-logo"><img src="assets/images/leyte-division-logo.webp" alt="Schools Division of Leyte"></div>
+      <div class="login-emblem system-login-logo"><img src="assets/images/dcp-logo.webp?v=20261130" alt="DCP Portal logo" width="222" height="256"></div>
       <p class="login-kicker">Schools Division of Leyte</p>
       <h1>Welcome back</h1>
       <p class="subtitle">Sign in to manage school packages, devices, personnel, connectivity, and school submissions.</p>

@@ -17,11 +17,9 @@ $schoolCountStmt=$pdo->prepare('SELECT COUNT(*) FROM schools s WHERE '.$schoolCl
 
 $duplicateSql='WITH personnel_match AS (
     SELECT p.*,
-      CASE WHEN TRIM(COALESCE(p.employee_id,""))="" THEN 0 ELSE COALESCE(e.matches,0) END employee_matches,
-      COALESCE(n.matches,0) name_matches
+      CASE WHEN TRIM(COALESCE(p.employee_id,""))="" THEN 0 ELSE COUNT(*) OVER (PARTITION BY LOWER(TRIM(p.employee_id))) END employee_matches,
+      CASE WHEN p.full_name IS NULL THEN 0 ELSE COUNT(*) OVER (PARTITION BY p.school_id,LOWER(TRIM(p.full_name))) END name_matches
     FROM school_personnel p
-    LEFT JOIN (SELECT LOWER(TRIM(employee_id)) match_key,COUNT(*) matches FROM school_personnel WHERE inactive=0 GROUP BY LOWER(TRIM(employee_id))) e ON e.match_key=LOWER(TRIM(p.employee_id))
-    LEFT JOIN (SELECT school_id,LOWER(TRIM(full_name)) match_key,COUNT(*) matches FROM school_personnel WHERE inactive=0 GROUP BY school_id,LOWER(TRIM(full_name))) n ON n.school_id=p.school_id AND n.match_key=LOWER(TRIM(p.full_name))
     WHERE p.inactive=0
   )
   SELECT p.*,s.id school_db_id,s.school_id school_code,s.school_name,s.area,s.district
