@@ -700,17 +700,17 @@ if($editTeacherLaptopId>0){try{$editTeacherLaptop=teacherLaptopForSchool($pdo,$s
 $teacherLaptopHistory = [];
 if($editTeacherLaptop){$stmt=$pdo->prepare('SELECT * FROM teacher_laptop_assignments WHERE laptop_id=? AND school_id=? ORDER BY assigned_at DESC,id DESC');$stmt->execute([$editTeacherLaptopId,$schoolId]);$teacherLaptopHistory=$stmt->fetchAll();}
 $schoolPortalViews = [
-    'dashboard' => ['Dashboard', 'Overview, reminders, and quick actions'],
-    'analytics' => ['Analytics', 'Charts for packages and serialized equipment'],
-    'packages' => ['Packages', 'Package history and package updates'],
-    'assets' => ['ICT Inventory', 'Add, search, edit, and maintain equipment records directly'],
-    'personnel' => ['Personnel', 'Add and maintain your school workforce records directly'],
-    'teacher-laptops' => ['Teacher Laptops', 'Consolidated teacher laptop inventory and assignment history'],
-    'internet' => ['Internet Providers', 'Add and maintain all school ISP connections'],
-    'inventory-upload' => ['Legacy Excel Import', 'Optional one-time migration from an existing inventory workbook'],
-    'profile' => ['School Profile', 'School identity, address, and responsible personnel'],
-    'activity' => ['Activity', 'Updates saved through this school account'],
-    'account' => ['Account', 'Google sign-in and portal access'],
+    'dashboard' => ['Dashboard', 'Your school at a glance, with what still needs attention'],
+    'analytics' => ['Reports & Charts', 'Charts of your packages and equipment'],
+    'packages' => ['Packages', 'DCP and other ICT packages your school received'],
+    'assets' => ['ICT Inventory', 'Add, find and update your school equipment'],
+    'personnel' => ['Personnel', 'Keep your staff list and contact details current'],
+    'teacher-laptops' => ['Teacher Laptops', 'Which teachers have laptops, and their condition'],
+    'internet' => ['Internet Providers', 'Internet connections and providers for your school'],
+    'inventory-upload' => ['Legacy Excel Import', 'Optional: bring in records from an old inventory workbook'],
+    'profile' => ['School Profile', 'Address, school head and location'],
+    'activity' => ['Change History', 'Updates saved from this school account'],
+    'account' => ['Account', 'Your Google sign-in and portal access'],
 ];
 $schoolPortalView = (string)($_GET['view'] ?? 'dashboard');
 if (!isset($schoolPortalViews[$schoolPortalView])) {
@@ -759,7 +759,7 @@ $assetItemCounts = array_slice($assetItemCounts, 0, 8, true);
 $maxPackageYearTotal = max(array_merge([1], array_values($packageYearTotals)));
 $maxAssetConditionTotal = max(array_merge([1], array_values($assetConditionCounts)));
 $maxAssetItemTotal = max(array_merge([1], array_values($assetItemCounts)));
-$schoolChartColors = ['#7446df', '#2d72eb', '#18af9d', '#ff9b34', '#e63f87', '#6b8f71'];
+$schoolChartColors = ['#0d4f2d', '#1f8a50', '#f5c242', '#5bb37f', '#b8860b', '#7a8a80'];
 $packageTypeGrandTotal = array_sum($packageTypeTotals);
 $packageDonutSegments = [];
 $packageDonutStart = 0.0;
@@ -817,14 +817,17 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
   </aside>
   <main>
     <header class="topbar">
-      <div>
+      <div class="school-topbar-title">
         <h1><?= e($schoolPortalViews[$schoolPortalView][0]) ?></h1>
-        <p class="subtitle"><strong><?= e($school['school_name']) ?></strong> &middot; <?= e($school['school_id']) ?> &middot; <?= e($_SESSION['school_email']) ?> &middot; <?= e($school['district']) ?> &middot; <?= e($schoolPortalViews[$schoolPortalView][1]) ?></p>
+        <p class="subtitle"><?= e(ucfirst($schoolPortalViews[$schoolPortalView][1])) ?></p>
       </div>
       <?php if (false): ?>
       <div><h1><?= e($school['school_name']) ?></h1><p class="subtitle"><?= e($school['school_id']) ?> · <?= e($_SESSION['school_email']) ?> · <?= e($school['district']) ?></p></div>
       <?php endif; ?>
-      <div class="topbar-actions"><span class="badge">Signed in as School <?= e($school['school_id']) ?></span></div>
+      <div class="school-identity" title="<?= e($_SESSION['school_email']) ?>">
+        <span class="school-identity-icon material-symbols-rounded" aria-hidden="true">school</span>
+        <div><strong><?= e($school['school_name']) ?></strong><small>School ID <?= e($school['school_id']) ?><?= trim((string)$school['district'])!=='' ? ' · '.e($school['district']) : '' ?></small></div>
+      </div>
     </header>
     <?php if ($flash): ?><div class="flash <?= $flash[1] === 'error' ? 'error' : '' ?>"><?= e($flash[0]) ?></div><?php endif; ?>
 
@@ -837,14 +840,14 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
 
     <?php if ($schoolPortalView === 'dashboard'): ?>
     <section class="school-workspace-hero">
-      <div><span class="badge">Digital inventory workspace</span><h2>Manage your ICT records here—no spreadsheet required.</h2><p>Add equipment as it arrives, update condition and accountability, maintain personnel, and keep internet information current.</p></div>
+      <div><span class="school-hero-kicker"><?php $schoolHour=(int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('G'); ?><?= $schoolHour < 12 ? 'Good morning' : ($schoolHour < 18 ? 'Good afternoon' : 'Good evening') ?></span><h2><?= e($school['school_name']) ?></h2><p>Keep your school's ICT records up to date: equipment, packages, personnel and internet access, all in one place. No spreadsheet needed.</p></div>
       <div class="workspace-progress"><strong><?= $workspacePercent ?>%</strong><span>basic setup complete</span><div class="workspace-progress-track"><i style="width:<?= $workspacePercent ?>%"></i></div></div>
     </section>
     <section class="cards">
       <div class="card"><span>Package Records</span><strong><?= number_format(count($receipts)) ?></strong><small>DCP and ICT packages linked to your school</small></div>
       <div class="card"><span>ICT Equipment</span><strong><?= number_format($assetCount) ?></strong><small>items maintained in your digital inventory</small></div>
       <div class="card"><span>Personnel</span><strong><?= number_format(count($personnelRecords)) ?></strong><small>school workforce records</small></div>
-      <div class="card"><span>Saving</span><strong>Direct</strong><small>confirmed changes apply immediately</small></div>
+      <div class="card"><span>Internet Connections</span><strong><?= number_format(count($connections)) ?></strong><small>provider records for your school</small></div>
     </section>
 
     <section class="panel workspace-checklist"><div class="panel-head"><div><h2>School data checklist</h2><p class="subtitle">Complete these sections once, then update records whenever something changes.</p></div><span class="summary-chip"><strong><?= $workspaceStepsComplete ?>/4</strong> ready</span></div><div class="workspace-step-grid"><a href="school-portal.php?view=profile" class="workspace-step <?= $profileReady?'complete':'' ?>"><span class="<?= $profileReady?'step-icon':'' ?>"><?= $profileReady?'check':'1' ?></span><div><strong>School profile</strong><small><?= $profileReady?'Basic information recorded':'Add address and school head' ?></small></div></a><a href="school-portal.php?view=internet" class="workspace-step <?= $connectivityReady?'complete':'' ?>"><span class="<?= $connectivityReady?'step-icon':'' ?>"><?= $connectivityReady?'check':'2' ?></span><div><strong>Internet access</strong><small><?= $connectivityReady?'Connectivity recorded':'Add at least one ISP connection' ?></small></div></a><a href="school-portal.php?view=assets&amp;section=inventory" class="workspace-step <?= $inventoryReady?'complete':'' ?>"><span class="<?= $inventoryReady?'step-icon':'' ?>"><?= $inventoryReady?'check':'3' ?></span><div><strong>ICT inventory</strong><small><?= $inventoryReady?number_format($assetCount).' equipment items':'Add equipment directly' ?></small></div></a><a href="school-portal.php?view=personnel" class="workspace-step <?= $personnelReady?'complete':'' ?>"><span class="<?= $personnelReady?'step-icon':'' ?>"><?= $personnelReady?'check':'4' ?></span><div><strong>Personnel</strong><small><?= $personnelReady?number_format(count($personnelRecords)).' personnel records':'Add personnel directly' ?></small></div></a></div></section>
