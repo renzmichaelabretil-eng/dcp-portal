@@ -1,0 +1,15 @@
+# Always open the portal, even when an old index.html/default.php remains.
+DirectoryIndex index.php
+
+<IfModule LiteSpeed>
+    CacheLookup off
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+    <FilesMatch "\.(woff2?|ttf|webp|png|jpg|jpeg|svg)$">
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+</IfModule>

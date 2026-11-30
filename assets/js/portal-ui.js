@@ -1,0 +1,101 @@
+(() => {
+  const sidebar = document.querySelector('.layout > .sidebar');
+  const main = document.querySelector('.layout > main');
+  if (main && sidebar) {
+    document.body.classList.add('portal-ui-ready');
+    main.id = main.id || 'portal-main';
+    const skip = document.createElement('a');
+    skip.className = 'portal-skip'; skip.href = '#' + main.id; skip.textContent = 'Skip to content';
+    main.tabIndex = -1; document.body.prepend(skip);
+    sidebar.id = sidebar.id || 'portal-navigation';
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'portal-menu-button';
+    toggle.textContent = '☰ Menu'; toggle.setAttribute('aria-controls', sidebar.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    main.prepend(toggle);
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'portal-menu-close'; close.textContent = 'Close menu ×';
+    sidebar.prepend(close);
+    const shade = document.createElement('div'); shade.className = 'portal-menu-shade'; shade.hidden = true;
+    document.body.append(shade);
+    const small = matchMedia('(max-width: 900px)');
+    let opened = false;
+    const setOpen = value => {
+      opened = value && small.matches;
+      document.body.classList.toggle('portal-nav-open', opened);
+      toggle.setAttribute('aria-expanded', String(opened));
+      shade.hidden = !opened;
+      sidebar.inert = small.matches && !opened;
+      main.inert = opened;
+      if (opened) {
+        sidebar.setAttribute('role', 'dialog');
+        sidebar.setAttribute('aria-modal', 'true');
+        sidebar.setAttribute('aria-label', 'Navigation menu');
+      } else {
+        sidebar.removeAttribute('role');
+        sidebar.removeAttribute('aria-modal');
+        sidebar.removeAttribute('aria-label');
+      }
+      if (opened) requestAnimationFrame(() => { if (opened) close.focus(); });
+    };
+    toggle.onclick = () => setOpen(true);
+    const dismiss = () => { setOpen(false); toggle.focus(); };
+    close.onclick = dismiss; shade.onclick = dismiss;
+    small.addEventListener('change', () => setOpen(false));
+    document.addEventListener('keydown', event => {
+      if (!opened) return;
+      if (event.key === 'Escape') { event.preventDefault(); dismiss(); }
+      if (event.key === 'Tab') {
+        const items = [...sidebar.querySelectorAll('a[href],button:not(:disabled),input')].filter(el => el.getClientRects().length);
+        const first = items[0], last = items[items.length - 1];
+        if (!sidebar.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+        else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+    setOpen(false);
+    document.querySelectorAll('.nav a.active').forEach(link => link.setAttribute('aria-current', 'page'));
+  }
+  document.querySelectorAll('input[type="password"]').forEach((input, index) => {
+    if (input.closest('.portal-password')) return;
+    input.id ||= 'portal-password-' + index;
+    const wrap = document.createElement('div'); wrap.className = 'portal-password';
+    input.before(wrap); wrap.append(input);
+    const button = document.createElement('button'); button.type = 'button';
+    button.className = 'portal-password-toggle'; button.textContent = 'Show';
+    button.setAttribute('aria-label', 'Show password'); button.setAttribute('aria-controls', input.id);
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      const show = input.type === 'password'; input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Hide' : 'Show'; button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', String(show));
+    };
+    wrap.append(button);
+  });
+  document.querySelectorAll('.flash').forEach(el => el.setAttribute('role', el.classList.contains('error') ? 'alert' : 'status'));
+  document.querySelectorAll('label:not([for])').forEach((label, index) => {
+    const control = label.nextElementSibling;
+    if (!label.querySelector('input,select,textarea') && control?.matches('input:not([type="hidden"]),select,textarea')) {
+      control.id ||= 'portal-field-' + index;
+      label.htmlFor = control.id;
+    }
+  });
+  document.querySelectorAll('.filters input:not([type="hidden"]), .filters select').forEach(control => {
+    if (control.labels?.length || control.hasAttribute('aria-label')) return;
+    const label = control.placeholder || control.options?.[0]?.textContent || control.name.replaceAll('_', ' ');
+    if (label) control.setAttribute('aria-label', label);
+  });
+  document.querySelectorAll('.table-wrap').forEach((wrap, index) => {
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', (wrap.closest('.panel')?.querySelector('h2')?.textContent || 'Data table') + ' — scroll to view columns');
+    if (!wrap.querySelector('tbody') || wrap.closest('dialog')) return;
+    const tools = document.createElement('div'); tools.className = 'portal-table-tools';
+    const label = document.createElement('label'); label.textContent = 'Row spacing';
+    const select = document.createElement('select'); select.id = 'portal-density-' + index;
+    label.htmlFor = select.id;
+    select.innerHTML = '<option value="comfortable">Comfortable</option><option value="compact">Compact</option>';
+    select.onchange = () => { wrap.dataset.density = select.value; };
+    tools.append(label, select); wrap.before(tools);
+  });
+})();

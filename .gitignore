@@ -1,0 +1,16 @@
+# Secrets - keep only on the server (database.example.php holds real values)
+config/*.php
+!config/*.template.php
+
+# Runtime data, personnel records, databases, uploads, sessions
+data/
+*.sqlite
+*.sql
+*.zip
+
+# Personnel names used by import scripts
+scripts/ao_masterlist_*.txt
+
+# Generated exports and working files
+outputs/
+started.txt
