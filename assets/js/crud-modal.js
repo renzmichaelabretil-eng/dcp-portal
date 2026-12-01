@@ -20,7 +20,7 @@
       button.innerHTML = '<span class="button-icon-symbol" aria-hidden="true">check</span><b>Copied</b>';
       setTimeout(() => { button.classList.remove('copied'); button.innerHTML = original; }, 1600);
     } catch (error) {
-      window.prompt('Copy the School ID:', value);
+      window.prompt(button.dataset.copyLabel === 'name' ? 'Copy the name:' : 'Copy the School ID:', value);
     }
   };  // Modal form pages must never create another modal inside themselves.
   if (window.self !== window.top) return;

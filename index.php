@@ -261,6 +261,40 @@ function personnelCategory(?string $position): string {
     if(isTeachingRelatedPosition($position)){return 'Teaching-Related';}
     return 'Non-Teaching';
 }
+/** Formats a personnel record as "First M. Last Suffix" for copying. */
+function personnelCopyName(array $person): string {
+    $clean=static fn(mixed $value): string=>trim((string)preg_replace(['/\s+-\s*\d+\s*$/','/\s+/'],['',' '],(string)$value)," \t\n\r\0\x0B,");
+    $isSuffix=static fn(string $token): bool=>(bool)preg_match('/^(jr|sr|i{1,3}|iv|v|vi{1,3})\.?$/i',$token);
+    $formatSuffix=static fn(string $token): string=>preg_match('/^(jr|sr)$/i',$token)?ucfirst(strtolower($token)).'.':strtoupper($token);
+    $properCase=static fn(string $value): string=>(string)preg_replace_callback("/(?<=\\b[Oo]')\\p{Ll}/u",static fn(array $m): string=>mb_strtoupper($m[0]),mb_convert_case(mb_strtolower($value),MB_CASE_TITLE));
+    $last=$clean($person['last_name']??'');
+    $first=$clean($person['first_name']??'');
+    $middle=$clean($person['middle_name']??'');
+    $suffix=$clean($person['suffix']??'');
+    if($first===''||$last===''){
+        $full=$clean($person['full_name']??'');
+        $first=$middle=$suffix='';
+        if(str_contains($full,',')){
+            [$last,$given]=array_map('trim',explode(',',$full,2));
+            $lastTokens=explode(' ',$last);
+            if(count($lastTokens)>1&&$isSuffix(end($lastTokens))){$suffix=array_pop($lastTokens);$last=implode(' ',$lastTokens);}
+            $tokens=array_values(array_filter(preg_split('/[\s,]+/',$given)?:[],'strlen'));
+            if($tokens&&$isSuffix(end($tokens))){$suffix=array_pop($tokens);}
+            if(count($tokens)>1){
+                $middle=array_pop($tokens);
+                // Keep Filipino middle-name particles together, e.g. "De Guzman", "Dela Cruz", "De los Reyes".
+                while(count($tokens)>1&&preg_match('/^(de|del|dela|della|delos|los|las|la|san|sta\.?|santa|santo|sto\.?)$/i',end($tokens))){$middle=array_pop($tokens).' '.$middle;}
+            }
+            $first=implode(' ',$tokens);
+        }else{
+            return $full;
+        }
+    }
+    if(preg_match('/^(n\/?a|none|-+)$/i',$middle)){$middle='';}
+    $middleInitial=$middle!==''?mb_strtoupper(mb_substr($middle,0,1)).'.':'';
+    $suffix=rtrim($suffix,'.');
+    return implode(' ',array_filter([$properCase($first),$middleInitial,$properCase($last),$suffix!==''?$formatSuffix($suffix):''],'strlen'));
+}
 function inventoryTeacherComparison(array $personnel, mixed $previousTeacherCount, bool $personnelSheetPresent = true): array {
     $counts=['teaching'=>0,'teaching_related'=>0,'non_teaching'=>0,'unclassified'=>0,'active_total'=>0];
     $seen=[];
