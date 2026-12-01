@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 source = Path(r"C:\Users\Renz Michael\Downloads\total number of teacher.xlsx")
-target = Path(r"C:\xampp\htdocs\DCP\data\teacher_counts.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\teacher_counts.json")
 updated_as_of = "2026-07-30"
 
 frame = pd.read_excel(source, sheet_name="Sheet2", dtype={"School ID": str}).fillna("")

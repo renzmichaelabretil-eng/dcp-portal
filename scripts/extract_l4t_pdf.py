@@ -4,7 +4,7 @@ from pathlib import Path
 import pdfplumber
 
 source = Path(r"C:\Users\Renz Michael\Downloads\Leyte - L4T DCP 2025.pdf")
-target = Path(r"C:\xampp\htdocs\DCP\data\l4t_2024_recipients.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\l4t_2024_recipients.json")
 
 records = OrderedDict()
 raw_rows = 0

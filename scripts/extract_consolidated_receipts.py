@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 source = Path(r"C:\Users\Renz Michael\Downloads\Consolidated-Report-on-Equipments-Received(2020-2024).xlsx")
-target = Path(r"C:\xampp\htdocs\DCP\data\consolidated_receipts_2020_2024.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\consolidated_receipts_2020_2024.json")
 
 df = pd.read_excel(source, sheet_name="FINAL Report", header=4, dtype={"School ID": str})
 df.columns = ["school_id", "school_name", "equipment", "batch", "feedback"]

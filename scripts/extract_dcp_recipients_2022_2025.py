@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 source = Path(r"C:\Users\Renz Michael\Downloads\DCP Recepients (2022-2025).xlsx")
-target = Path(r"C:\xampp\htdocs\DCP\data\dcp_recipients_2022_2025.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\dcp_recipients_2022_2025.json")
 
 package_info = {
     "E-Learning Cart (eLC)": {

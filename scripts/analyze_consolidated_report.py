@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 source = Path(r"C:\Users\Renz Michael\Downloads\Consolidated-Report-on-Equipments-Received(2020-2024).xlsx")
-database = Path(r"C:\xampp\htdocs\DCP\data\dcp_monitor.sqlite")
+database = Path(r"C:\xampp\htdocs\dcp-portal\data\dcp_monitor.sqlite")
 
 df = pd.read_excel(source, sheet_name="FINAL Report", header=4, dtype={"School ID": str})
 df.columns = ["school_id", "school_name", "equipment", "batch", "feedback"]

@@ -6,7 +6,7 @@ A local PHP 8 + SQLite monitoring application for recording Digital Computerizat
 
 Place the project under XAMPP's `htdocs` directory, start Apache, then open:
 
-`http://localhost/DCP/`
+`http://localhost/dcp-portal/`
 
 The SQLite database is created automatically at `data/dcp_monitor.sqlite` and the supplied school list is imported on first load.
 

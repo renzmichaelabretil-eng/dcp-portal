@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 source = Path(r"C:\Users\Renz Michael\Documents\LIST OF ALL SCHOOL PER AREA.xlsx")
-target = Path(r"C:\xampp\htdocs\DCP\data\school_areas.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\school_areas.json")
 
 records = []
 seen = {}

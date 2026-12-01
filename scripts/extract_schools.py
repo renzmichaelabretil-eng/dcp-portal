@@ -3,7 +3,7 @@ import pandas as pd
 from pathlib import Path
 
 source = Path(r"C:\Users\Renz Michael\Documents\LIST OF ALL SCHOOL V1.xlsx")
-target = Path(r"C:\xampp\htdocs\DCP\data\schools.json")
+target = Path(r"C:\xampp\htdocs\dcp-portal\data\schools.json")
 
 df = pd.read_excel(source, sheet_name="ALL", dtype={"School ID": str})
 df = df.rename(columns={
