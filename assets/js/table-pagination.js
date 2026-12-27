@@ -95,10 +95,6 @@
       if (!event.target.closest('.sortable-column')) return;
       setTimeout(() => { rows = [...body.rows]; currentPage = 1; render(); }, 0);
     });
-    table.tHead?.addEventListener('keydown', event => {
-      if (!['Enter', ' '].includes(event.key) || !event.target.closest('.sortable-column')) return;
-      setTimeout(() => { rows = [...body.rows]; currentPage = 1; render(); }, 0);
-    });
     render();
   };
 

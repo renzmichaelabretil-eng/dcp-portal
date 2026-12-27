@@ -68,9 +68,9 @@
       headers.forEach((header,index)=>{
         const label=header.textContent.trim();
         if(!label||excluded.test(label)||header.dataset.noSort!==undefined)return;
-        header.classList.add('sortable-column');header.tabIndex=0;header.setAttribute('role','button');header.setAttribute('aria-sort','none');header.title=`Sort by ${label}`;
+        header.classList.add('sortable-column');const button=document.createElement('button');button.type='button';button.className='sort-button';button.append(...header.childNodes);header.append(button);header.setAttribute('aria-sort','none');header.title=`Sort by ${label}`;
         const sort=()=>{const direction=header.getAttribute('aria-sort')==='ascending'?'desc':'asc';headers.forEach(item=>{delete item.dataset.sortDirection;if(item!==header)item.setAttribute('aria-sort','none')});const rows=[...body.rows].map((row,originalIndex)=>({row,originalIndex,value:valueOf(row.cells[index])}));rows.sort((a,b)=>{if(a.value.type==='blank'&&b.value.type!=='blank')return 1;if(b.value.type==='blank'&&a.value.type!=='blank')return-1;const result=a.value.type==='number'&&b.value.type==='number'?a.value.value-b.value.value:collator.compare(String(a.value.value),String(b.value.value));return(direction==='asc'?result:-result)||a.originalIndex-b.originalIndex});rows.forEach(item=>body.append(item.row));header.dataset.sortDirection=direction;header.setAttribute('aria-sort',direction==='asc'?'ascending':'descending')};
-        header.addEventListener('click',sort);header.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();sort()});
+        header.addEventListener('click',sort);
       });
     });
   };

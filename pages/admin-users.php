@@ -39,7 +39,7 @@ $formatAdminDate = static function ($value): string {
         </div>
         <div>
           <label>Password *</label>
-          <input required type="password" name="password" autocomplete="new-password" minlength="8">
+          <input required type="password" name="password" aria-label="Password" autocomplete="new-password" minlength="8">
         </div>
         <div>
           <label>Account status</label>
@@ -87,7 +87,7 @@ $formatAdminDate = static function ($value): string {
       </div>
       <div>
         <label>New password</label>
-        <input type="password" name="password" autocomplete="new-password" minlength="8" placeholder="Leave blank to keep current password">
+        <input type="password" name="password" aria-label="New password" autocomplete="new-password" minlength="8" placeholder="Leave blank to keep current password">
       </div>
       <div>
         <label>Account status</label>

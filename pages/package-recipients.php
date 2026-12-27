@@ -62,9 +62,9 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
 </div>
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Recipient school list</h2><p class="subtitle"><?= e($selectedPackage) ?><?= $recipientYear?' · '.$recipientYear:'' ?> · complete filtered list without pagination</p></div><span class="summary-chip"><strong><?= number_format($recipientSchools) ?></strong> schools</span></div>
-  <div class="table-wrap"><table><thead><tr><th>Area</th><th>District</th><th>School ID</th><th>Recipient School</th><th>Level / Offering</th><th>Year(s) Received</th><th>Receipt Entries</th><th>Total Qty</th><th>Latest Status</th><th>Action</th></tr></thead><tbody>
-  <?php foreach($recipientRows as $school): ?>
+  <div class="panel-head"><div><h2>Recipient school list</h2><p class="subtitle"><?= e($selectedPackage) ?><?= $recipientYear?' · '.$recipientYear:'' ?></p></div><span class="summary-chip"><strong><?= number_format($recipientSchools) ?></strong> schools</span></div>
+  <div id="recipient-list" class="table-wrap"><table data-no-pagination><?php $pagedRows=pagedList($recipientRows,['Area'=>'area','District'=>'district','School ID'=>'school_code','Recipient School'=>'school_name','Level / Offering'=>static fn($s)=>$s['school_level'].' '.$s['curricular_offering'],'Year(s) Received'=>'years_text','Receipt Entries'=>'receipt_entries','Total Qty'=>'total_quantity','Latest Status'=>'latest_status','Action'=>null],'schools','recipient-list'); ?><thead><tr><?= $pagedRows['head'] ?></tr></thead><tbody>
+  <?php foreach($pagedRows['rows'] as $school): ?>
     <tr>
       <td><?= e($school['area']!==''?'Area '.$school['area']:'—') ?></td>
       <td><?= e($school['district']?:'Not recorded') ?></td>
@@ -80,6 +80,7 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
   <?php endforeach; ?>
   <?php if(!$recipientRows): ?><tr><td colspan="10" class="empty">No recipient schools match the selected package and filters.</td></tr><?php endif; ?>
   </tbody></table></div>
+<?= $pagedRows['foot'] ?>
 </section>
 <?php else: ?>
 <section class="panel"><div class="empty">No package records are available yet.</div></section>

@@ -8,11 +8,11 @@
     skip.className = 'portal-skip'; skip.href = '#' + main.id; skip.textContent = 'Skip to content';
     main.tabIndex = -1; document.body.prepend(skip);
     sidebar.id = sidebar.id || 'portal-navigation';
-    const toggle = document.createElement('button');
+    const toggle = main.querySelector('.portal-menu-button') || document.createElement('button');
     toggle.type = 'button'; toggle.className = 'portal-menu-button';
     toggle.textContent = '☰ Menu'; toggle.setAttribute('aria-controls', sidebar.id);
     toggle.setAttribute('aria-expanded', 'false');
-    main.prepend(toggle);
+    if (!toggle.isConnected) main.prepend(toggle);
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'portal-menu-close'; close.textContent = 'Close menu ×';
     sidebar.prepend(close);

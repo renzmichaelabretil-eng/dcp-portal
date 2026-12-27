@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/personnel-transfer.php';
 require_once __DIR__.'/proper-case.php';
 require_once __DIR__.'/personnel-psds.php';
+require_once __DIR__.'/list-paging.php';
 
 if (!defined('DCP_ROOT')) {
     define('DCP_ROOT', dirname(__DIR__));
@@ -53,6 +54,9 @@ function dcpStyles(): void
     $base = DCP_ROOT . '/assets/css/';
     $version = dcpAssetVersion($base . 'app.css');
     echo '<link rel="stylesheet" href="assets/css/app.css?v=' . $version . '">' . PHP_EOL;
+    // Draw the page only after the scripts at the end have arranged the menu and tables, so nothing jumps.
+    // Browsers that do not know this line ignore it.
+    echo '<link rel="expect" href="#portal-ready" blocking="render">' . PHP_EOL;
 }
 
 function dcpScripts(bool $loginOnly = false): void
@@ -62,4 +66,5 @@ function dcpScripts(bool $loginOnly = false): void
     foreach ($files as $file) {
         echo '<script src="assets/js/' . $file . '?v=' . dcpAssetVersion($base . $file) . '"></script>' . PHP_EOL;
     }
+    echo '<span id="portal-ready" hidden></span>' . PHP_EOL;
 }
