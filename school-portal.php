@@ -431,6 +431,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = importInventoryWorkbookData($pdo, $preview, $overwriteExisting);
             unset($_SESSION['school_inventory_preview'], $_SESSION['school_inventory_preview_file']);
             $message="Inventory imported: {$result['packagesAdded']} packages added, {$result['packagesUpdated']} updated, {$result['assetsAdded']} equipment items added, {$result['assetsUpdated']} updated, {$result['personnelAdded']} personnel added, and {$result['personnelUpdated']} updated.";
+            if($result['coordinateNotice']!==''){$message.=' '.$result['coordinateNotice'];}
             $remaining=$_SESSION['school_inventory_preview_queue']??[];
             if($remaining){$_SESSION['school_inventory_preview']=array_shift($remaining);$_SESSION['school_inventory_preview_file']=$_SESSION['school_inventory_preview']['source_file'];$_SESSION['school_inventory_preview_queue']=$remaining;$message.=' Next workbook is ready for review ('.(count($remaining)+1).' remaining).';}
             else{unset($_SESSION['school_inventory_preview_queue']);}
