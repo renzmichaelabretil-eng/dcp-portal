@@ -1,0 +1,26 @@
+<style>
+/* Added when the map is shown inside the portal page: no second header, portal colours, side panel + map. */
+:root{--g:#17663b;--y:#f5c242;--ink:#10251a;--mut:#4a5f52;--line:#dfe8e1}
+header{display:none!important}
+#cr{display:none!important} /* the portal page shows this credit under the map */
+body{grid-template:minmax(0,1fr)/300px minmax(0,1fr)!important;height:100%!important;font-size:14.5px}
+aside{grid-area:1/1!important;overflow:auto!important;border-right:1px solid var(--line)!important;scrollbar-width:thin}
+#map{grid-area:1/2!important}
+input[type=search],select{border-color:#c5d6ca;border-radius:8px}
+.z{justify-items:end}.z button{border-color:#c5d6ca;border-radius:8px;width:42px}.z button.t{width:auto}
+@media(max-width:860px){body{grid-template-columns:236px minmax(0,1fr)!important}aside{padding:12px}.key label{font-size:13px;gap:6px}}
+@media(max-width:579px){
+ html{height:auto!important;overflow:hidden}
+ body{grid-template:400px auto/minmax(0,1fr)!important;height:auto!important}
+ #map{grid-area:1/1!important}
+ aside{grid-area:2/1!important;overflow:visible!important;border-right:0!important;border-top:1px solid var(--line)!important}
+}
+</style>
+<script>
+(() => {
+  const narrow = matchMedia('(max-width:579px)');
+  const send = () => parent.postMessage({schoolMapHeight: narrow.matches ? document.body.offsetHeight : 0}, '*');
+  addEventListener('DOMContentLoaded', () => { new ResizeObserver(send).observe(document.body); send(); });
+  narrow.addEventListener('change', send);
+})();
+</script>

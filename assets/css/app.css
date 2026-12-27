@@ -3369,5 +3369,7 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
 }
 
 /* School Map */
-.school-map-frame { display:block; width:100%; height:calc(100vh - 150px); min-height:540px; margin-bottom:10px; border:1px solid var(--admin-border); border-radius:12px; background:#dcedf3; }
-@media (max-width:640px) { .school-map-frame { width:calc(100% + 24px); height:80vh; margin-left:-12px; } }
+.school-map > iframe { display:block; width:100%; height:calc(100vh - 190px); min-height:460px; border:1px solid var(--admin-border); border-radius:16px; background:#fff; }
+.school-map-note { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; margin:0; padding-top:10px; color:var(--admin-muted); font-size:.8rem; }
+.school-map-note small { flex-basis:100%; color:var(--admin-faint); font-size:.72rem; }
+.school-map-note a { color:var(--admin-primary); font-weight:600; }

@@ -1934,16 +1934,20 @@ if (($_GET['action'] ?? '') === 'export_r8_functional_computers') {
 if (($_GET['action'] ?? '') === 'school_map') {
     $mapFile=schoolMapFile();
     if(!is_file($mapFile)){http_response_code(404);exit('The map file has not been uploaded yet.');}
-    $etag='"'.md5_file($mapFile).'-1"';
+    // embed=1 blends the map into the portal page; without it the map opens as its own full page.
+    $mapExtra=isset($_GET['embed'])
+        ? (string)file_get_contents(__DIR__.'/pages/school-map-embed.html')
+        : '<style>@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)!important}}</style>';
+    $etag='"'.md5(md5_file($mapFile).$mapExtra).'"';
     // The sandbox keeps the map's own script away from the portal session.
     header("Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'");
     header('Content-Type: text/html; charset=UTF-8');
     header_remove('Pragma');header_remove('Expires');
     header('Cache-Control: private, no-cache');header('ETag: '.$etag);
     if(str_contains((string)($_SERVER['HTTP_IF_NONE_MATCH']??''),trim($etag,'"'))){http_response_code(304);exit;}
-    // On narrow screens the map's grid must shrink to the frame instead of overflowing it.
-    $mapFix='<style>@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)!important}}</style></head>';
-    echo preg_replace('~</head>~',$mapFix,(string)file_get_contents($mapFile),1);exit;
+    $mapHtml=(string)file_get_contents($mapFile);
+    $headEnd=strpos($mapHtml,'</head>');
+    echo $headEnd===false?$mapHtml:substr_replace($mapHtml,$mapExtra,$headEnd,0);exit;
 }
 if (($_GET['action'] ?? '') === 'export_schools_by_district') {
     $area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
