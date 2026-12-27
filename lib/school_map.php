@@ -58,6 +58,7 @@ function schoolMapHtml(PDO $pdo, bool $embed): string
     if (schoolMapIsLive($html)) {
         $json = json_encode(schoolMapRecords($pdo), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
         $script = (string)file_get_contents(dirname(__DIR__) . '/pages/school-map-live.js');
+        $script .= "\n" . (string)file_get_contents(dirname(__DIR__) . '/pages/school-map-fast.js');
         $html = substr_replace($html, "\nconst LIVE=" . $json . ";\n" . $script, (int)strpos($html, SCHOOL_MAP_MARKER), 0);
     }
     $extra = $embed
