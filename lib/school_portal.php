@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/coordinates.php';
 
 function normalizeSchoolPortalEmail(string $email): string
 {
@@ -149,8 +150,12 @@ function buildSchoolPortalSubmissionPayload(array $post): array
         throw new InvalidArgumentException('Enter both latitude and longitude, or leave both blank.');
     }
 
-    $latitude = schoolPortalNumberOrNull($latitudeInput, -90, 90, 'Latitude');
+    $latitude = schoolPortalNumberOrNull($latitudeInput, -180, 180, 'Latitude');
     $longitude = schoolPortalNumberOrNull($longitudeInput, -180, 180, 'Longitude');
+    $coordinateProblem = schoolCoordinateProblem($latitude, $longitude);
+    if ($coordinateProblem !== null) {
+        throw new InvalidArgumentException($coordinateProblem);
+    }
     $province = schoolPortalText($post, 'province');
     $municipality = schoolPortalText($post, 'municipality');
     $barangay = schoolPortalText($post, 'barangay');

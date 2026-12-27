@@ -5,6 +5,7 @@ require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/simple_pdf.php';
 require __DIR__ . '/lib/teacher_laptops.php';
+require_once __DIR__ . '/lib/coordinates.php';
 require __DIR__ . '/lib/inventory_importer.php';
 require __DIR__ . '/lib/school_portal.php';
 require __DIR__ . '/lib/r8_functional_report.php';
@@ -682,7 +683,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $currentFile='';$status='';
         if($activated){
             $current=$_SESSION['inventory_preview'];$currentFile=(string)($_SESSION['inventory_preview_file']??'Workbook');
-            try{$result=importInventoryWorkbookData($pdo,$current,(bool)$job['overwrite']);$job['totals']['completed']++;foreach(['packagesAdded'=>'packages_added','packagesUpdated'=>'packages_updated','assetsAdded'=>'assets_added','assetsUpdated'=>'assets_updated','personnelAdded'=>'personnel_added','personnelUpdated'=>'personnel_updated'] as $source=>$target){$job['totals'][$target]+=(int)$result[$source];}$job['files'][]=['file'=>$currentFile,'school'=>(string)($current['registry_school']['school_name']??'—'),'status'=>'Imported','details'=>$result['packagesAdded'].' packages added, '.$result['assetsAdded'].' assets added, '.$result['personnelAdded'].' personnel added'];$status='Imported';}
+            try{$result=importInventoryWorkbookData($pdo,$current,(bool)$job['overwrite']);$job['totals']['completed']++;foreach(['packagesAdded'=>'packages_added','packagesUpdated'=>'packages_updated','assetsAdded'=>'assets_added','assetsUpdated'=>'assets_updated','personnelAdded'=>'personnel_added','personnelUpdated'=>'personnel_updated'] as $source=>$target){$job['totals'][$target]+=(int)$result[$source];}$job['files'][]=['file'=>$currentFile,'school'=>(string)($current['registry_school']['school_name']??'—'),'status'=>'Imported','details'=>$result['packagesAdded'].' packages added, '.$result['assetsAdded'].' assets added, '.$result['personnelAdded'].' personnel added'.($result['coordinateNotice']!==''?'. '.$result['coordinateNotice']:'')];$status='Imported';}
             catch(Throwable $error){$job['totals']['failed']++;$job['files'][]=['file'=>$currentFile,'school'=>(string)($current['registry_school']['school_name']??'—'),'status'=>'Failed import','details'=>$error->getMessage()];$status='Failed';}
             $job['processed']++;unset($_SESSION['inventory_preview'],$_SESSION['inventory_preview_file']);
         }
@@ -1355,10 +1356,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Select a valid secondary curricular offering.','error');
             redirect($schoolFormUrl);
         }
-        if(($latitudeInput==='' xor $longitudeInput==='')||($latitudeInput!==''&&($latitude===null||$latitude < -90||$latitude > 90))||($longitudeInput!==''&&($longitude===null||$longitude < -180||$longitude > 180))){
+        if(($latitudeInput==='' xor $longitudeInput==='')||($latitudeInput!==''&&$latitude===null)||($longitudeInput!==''&&$longitude===null)){
             flash('Pin a valid location or enter both latitude and longitude.','error');
             redirect($schoolFormUrl);
         }
+        $coordinateProblem=schoolCoordinateProblem($latitude,$longitude);
+        if($coordinateProblem!==null){flash($coordinateProblem,'error');redirect($schoolFormUrl);}
         $schoolCheck=$pdo->prepare('SELECT id FROM schools WHERE id=?');$schoolCheck->execute([$schoolDbId]);
         if($schoolCheck->fetchColumn()===false){flash('School record was not found.','error');redirect('index.php?page=schools');}
         $pdo->beginTransaction();
@@ -1556,6 +1559,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $assetConflictCount=count($result['assetConflicts']??[]);
             $importMessage="Inventory imported: {$result['packagesAdded']} packages added, {$result['packagesUpdated']} updated, {$result['packagesSkipped']} skipped; {$result['assetsAdded']} equipment items added, {$result['assetsUpdated']} updated, {$result['assetsSkipped']} skipped; {$result['personnelAdded']} personnel added, {$result['personnelUpdated']} updated, {$result['personnelSkipped']} skipped.";
             if($assetConflictCount){$importMessage.=" $assetConflictCount equipment row(s) had conflicting property and serial identifiers and were safely skipped. ".($result['assetConflicts'][0]??'');}
+            if($result['coordinateNotice']!==''){$importMessage.=' '.$result['coordinateNotice'];}
             if($schoolMismatches){$importMessage.=" Warning: $schoolMismatches package record(s) do not match the expected serialized-item count.";}
             if($teacherComparison['status']==='no-sheet'){
                 $importMessage.=' Teacher comparison unavailable because the workbook has no Personnel sheet.';

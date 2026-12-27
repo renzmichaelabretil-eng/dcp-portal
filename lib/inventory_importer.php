@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/xlsx_reader.php';
+require_once __DIR__ . '/coordinates.php';
 
 function inventoryCanonicalPackage(string $name, int $programYear = 0): string
 {
@@ -762,6 +763,17 @@ function importInventoryWorkbookData(PDO $pdo, array $preview, bool $overwriteEx
         $s = $preview['school'];
         $generatedAddress=schoolCompleteAddress($s['street']??'',$s['barangay']??'',$s['municipality']??'',$s['province']??'');
         if($generatedAddress!==''){$s['complete_address']=$generatedAddress;}
+        // A workbook with bad GPS still imports, but it must not replace the saved location.
+        $importLatitude=is_numeric($s['latitude']??null)?(float)$s['latitude']:null;
+        $importLongitude=is_numeric($s['longitude']??null)?(float)$s['longitude']:null;
+        if($importLatitude===0.0&&$importLongitude===0.0){$importLatitude=$importLongitude=null;}
+        $coordinateProblem=schoolCoordinateProblem($importLatitude,$importLongitude);
+        $coordinatesUsable=$importLatitude!==null&&$coordinateProblem===null;
+        if(!$coordinatesUsable){
+            $savedStmt=$pdo->prepare('SELECT latitude,longitude FROM schools WHERE id=?');$savedStmt->execute([$schoolId]);$saved=$savedStmt->fetch(PDO::FETCH_ASSOC)?:[];
+            $s['latitude']=$saved['latitude']??null;$s['longitude']=$saved['longitude']??null;
+        }
+        $coordinateNotice='';
         $detailsExist=(bool)$pdo->query('SELECT 1 FROM school_details WHERE school_id='.(int)$schoolId.' LIMIT 1')->fetchColumn();
         if ($overwriteExisting || !$detailsExist) {
         $pdo->prepare(dbUpsertSql($pdo,'school_details',
@@ -770,9 +782,8 @@ function importInventoryWorkbookData(PDO $pdo, array $preview, bool $overwriteEx
             ['province','municipality','barangay','street','complete_address','legislative_district','psgc','longitude','latitude','school_head','inventory_clerk','network_administrator'],
             ['updated_at'=>'CURRENT_TIMESTAMP']
         ))->execute([$schoolId,$s['province'],$s['municipality'],$s['barangay'],$s['street'],$s['complete_address'],$s['legislative_district'],$s['psgc'],$s['longitude'],$s['latitude'],$s['school_head'],$s['inventory_clerk'],$s['network_administrator']]);
-        $importLatitude=is_numeric($s['latitude']??null)?(float)$s['latitude']:null;
-        $importLongitude=is_numeric($s['longitude']??null)?(float)$s['longitude']:null;
-        if($importLatitude!==null&&$importLongitude!==null&&!($importLatitude===0.0&&$importLongitude===0.0)){
+        if($coordinateProblem!==null){$coordinateNotice='GPS in the workbook was not saved: '.$coordinateProblem;}
+        if($coordinatesUsable){
             $pdo->prepare('UPDATE schools SET latitude=?,longitude=? WHERE id=?')->execute([$importLatitude,$importLongitude,$schoolId]);
         }
         }
@@ -861,7 +872,7 @@ function importInventoryWorkbookData(PDO $pdo, array $preview, bool $overwriteEx
         $pdo->prepare('UPDATE schools SET inventory_uploaded_at=?,inventory_source_file=?,inventory_file_hash=? WHERE id=?')->execute([date('Y-m-d'),$sourceFile,(string)($preview['file_hash']??''),$schoolId]);
         $pdo->prepare('INSERT INTO inventory_upload_log (school_id,source_file,file_hash) VALUES (?,?,?)')->execute([$schoolId,$sourceFile,(string)($preview['file_hash']??'')]);
         $pdo->commit();
-        return compact('schoolId','packagesAdded','packagesUpdated','packagesSkipped','assetsAdded','assetsUpdated','assetsSkipped','assetConflicts','personnelAdded','personnelUpdated','personnelSkipped','personnelTransferred','invalidPersonnelTransfers');
+        return compact('schoolId','coordinateNotice','packagesAdded','packagesUpdated','packagesSkipped','assetsAdded','assetsUpdated','assetsSkipped','assetConflicts','personnelAdded','personnelUpdated','personnelSkipped','personnelTransferred','invalidPersonnelTransfers');
     } catch(Throwable $error) {
         if($pdo->inTransaction()){$pdo->rollBack();}
         throw $error;
