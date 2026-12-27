@@ -20,7 +20,7 @@ $duplicateSql='WITH personnel_match AS (
       CASE WHEN TRIM(COALESCE(p.employee_id,""))="" THEN 0 ELSE COUNT(*) OVER (PARTITION BY LOWER(TRIM(p.employee_id))) END employee_matches,
       CASE WHEN p.full_name IS NULL THEN 0 ELSE COUNT(*) OVER (PARTITION BY p.school_id,LOWER(TRIM(p.full_name))) END name_matches
     FROM school_personnel p
-    WHERE p.inactive=0
+    WHERE p.inactive=0 AND '.notPsdsSql('p.position').'
   )
   SELECT p.*,s.id school_db_id,s.school_id school_code,s.school_name,s.area,s.district
   FROM personnel_match p JOIN schools s ON s.id=p.school_id

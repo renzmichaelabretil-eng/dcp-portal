@@ -261,6 +261,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $personnelId = filter_input(INPUT_POST, 'personnel_id', FILTER_VALIDATE_INT) ?: 0;
         $fullName = trim((string)($_POST['full_name'] ?? ''));
         if ($fullName === '') { schoolPortalFlash('Personnel name is required.', 'error'); schoolPortalRedirect('school-portal.php?view=personnel'); }
+        if (isPsdsPosition((string)($_POST['position'] ?? ''))) { schoolPortalFlash('PSDS belong to the district and are not listed as school personnel.', 'error'); schoolPortalRedirect('school-portal.php?view=personnel'); }
         $values = [trim((string)($_POST['employee_id']??'')), $fullName, trim((string)($_POST['position']??'')), isset($_POST['is_oic'])?1:0, trim((string)($_POST['oic_office']??'')), trim((string)($_POST['mobile_1']??'')), trim((string)($_POST['deped_email']??'')), trim((string)($_POST['personal_email']??'')), trim((string)($_POST['date_hired']??'')), trim((string)($_POST['fund_source']??'')), isset($_POST['inactive'])?1:0];
         try {
             // Transfer requests are validated against the signed-in school's ownership.
@@ -633,12 +634,12 @@ $requestTypeLabel = static fn(string $type): string => match ($type) {
 $assetCountStmt = $pdo->prepare('SELECT COUNT(*) FROM receipt_assets WHERE school_id=?');
 $assetCountStmt->execute([$schoolId]);
 $assetCount = (int)$assetCountStmt->fetchColumn();
-$personnelStmt = $pdo->prepare('SELECT * FROM school_personnel WHERE school_id=? ORDER BY inactive,position,last_name,first_name');
+$personnelStmt = $pdo->prepare('SELECT * FROM school_personnel WHERE school_id=? AND '.notPsdsSql().' ORDER BY inactive,position,last_name,first_name');
 $personnelStmt->execute([$schoolId]);
 $personnelRecords = $personnelStmt->fetchAll();
 $editPersonnelId = filter_input(INPUT_GET, 'edit_personnel', FILTER_VALIDATE_INT) ?: 0;
 $editPersonnel = null;
-if ($editPersonnelId > 0) { $stmt=$pdo->prepare('SELECT * FROM school_personnel WHERE id=? AND school_id=?');$stmt->execute([$editPersonnelId,$schoolId]);$editPersonnel=$stmt->fetch()?:null; }
+if ($editPersonnelId > 0) { $stmt=$pdo->prepare('SELECT * FROM school_personnel WHERE id=? AND school_id=? AND '.notPsdsSql());$stmt->execute([$editPersonnelId,$schoolId]);$editPersonnel=$stmt->fetch()?:null; }
 $personnelSearch = trim((string)($_GET['personnel_q'] ?? ''));
 $personnelRows = $personnelRecords;
 if ($personnelSearch !== '') {
@@ -1316,7 +1317,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <form method="post" id="teacher-laptop-form" data-crud-modal-form data-crud-title="<?= $editTeacherLaptop?'Edit or Reassign Laptop':'Add Teacher Laptop' ?>" data-crud-auto-open="<?= $editTeacherLaptop?'1':'0' ?>" class="panel" onsubmit="return confirm('Save this laptop and update assignment history?');">
       <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="save_teacher_laptop"><input type="hidden" name="laptop_id" value="<?= (int)($editTeacherLaptop['id']??0) ?>">
       <div class="form-grid">
-        <div class="wide"><label>Assigned teacher / personnel</label><select name="personnel_id"><option value="">Unassigned</option><?php foreach($personnelRecords as $person): if(!empty($person['inactive']))continue; ?><option value="<?= (int)$person['id'] ?>" <?= (int)($editTeacherLaptop['assigned_personnel_id']??0)===(int)$person['id']?'selected':'' ?>><?= e($person['full_name']) ?> · <?= e($person['employee_id']?:'No employee ID') ?> · <?= e($person['position']?:'No position') ?></option><?php endforeach; ?></select></div>
+        <div class="wide"><label>Assigned teacher / personnel</label><select name="personnel_id"><option value="">Unassigned</option><?php $assignedId=(int)($editTeacherLaptop['assigned_personnel_id']??0); if($assignedId>0&&!in_array($assignedId,array_map('intval',array_column($personnelRecords,'id')),true)): /* keep an assignee who is not in the school list */ ?><option value="<?= $assignedId ?>" selected><?= e(($editTeacherLaptop['assigned_teacher_name']??'')?:'Current assignee') ?></option><?php endif; foreach($personnelRecords as $person): if(!empty($person['inactive']))continue; ?><option value="<?= (int)$person['id'] ?>" <?= (int)($editTeacherLaptop['assigned_personnel_id']??0)===(int)$person['id']?'selected':'' ?>><?= e($person['full_name']) ?> · <?= e($person['employee_id']?:'No employee ID') ?> · <?= e($person['position']?:'No position') ?></option><?php endforeach; ?></select></div>
         <div><label>Brand *</label><input required name="brand" value="<?= e($editTeacherLaptop['brand']??'') ?>"></div><div><label>Model *</label><input required name="model" value="<?= e($editTeacherLaptop['model']??'') ?>"></div>
         <div class="wide serial-lookup" data-serial-lookup data-lookup-url="school-portal.php?action=lookup_serial" data-lookup-mode="laptop" data-edit-url="school-portal.php?view=teacher-laptops&amp;edit_laptop="><label for="teacher-laptop-serial">Serial number * <span class="muted">(scan or type, then Enter / Look up)</span></label><div class="serial-lookup-row"><input required id="teacher-laptop-serial" name="serial_number" value="<?= e($editTeacherLaptop['serial_number']??'') ?>" autocomplete="off" placeholder="Scan barcode or type serial number" data-serial-input<?= $editTeacherLaptop?' data-lookup-disabled="1"':'' ?>><button class="btn secondary small" type="button" data-serial-lookup-button<?= $editTeacherLaptop?' hidden':'' ?>>Look up</button></div><div class="serial-lookup-status" data-serial-lookup-status role="status" aria-live="polite"></div></div><div><label>Property number</label><input name="property_number" value="<?= e($editTeacherLaptop['property_number']??'') ?>"></div>
         <div><label>Source / batch</label><input name="source_batch" value="<?= e($editTeacherLaptop['source_batch']??'') ?>" placeholder="DCP Batch, MOOE, Donation"></div><div><label>Date issued</label><input type="date" name="date_issued" value="<?= e($editTeacherLaptop['date_issued']??'') ?>"></div>

@@ -1357,11 +1357,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if($transferTarget){$sourceCode=$pdo->prepare('SELECT school_id FROM schools WHERE id=?');$sourceCode->execute([$schoolId]);$values[18]=(string)$sourceCode->fetchColumn();$values[19]=(string)$transferTarget['school_id'];}
             $pdo->prepare('UPDATE school_personnel SET school_id=?,employee_id=?,last_name=?,first_name=?,middle_name=?,suffix=?,full_name=?,position=?,is_oic=?,oic_office=?,mobile_1=?,mobile_2=?,deped_email=?,personal_email=?,date_hired=?,fund_source=?,inactive=?,separation_date=?,separation_cause=?,transferred_from=?,transferred_to=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
                 ->execute(array_merge([$destinationId],$values,[$personnelId]));
-            flash('Personnel record updated.');
+            flash('Personnel record updated.'.(isPsdsPosition($position)?' PSDS are not shown in school personnel lists.':''));
         }else{
             $pdo->prepare('INSERT INTO school_personnel (school_id,employee_id,last_name,first_name,middle_name,suffix,full_name,position,is_oic,oic_office,mobile_1,mobile_2,deped_email,personal_email,date_hired,fund_source,inactive,separation_date,separation_cause,transferred_from,transferred_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute(array_merge([$schoolId],$values));
-            flash('Personnel record added.');
+            flash('Personnel record added.'.(isPsdsPosition($position)?' PSDS are not shown in school personnel lists.':''));
         }
         redirect($returnUrl);
     }
@@ -1835,7 +1835,7 @@ if (($_GET['action'] ?? '') === 'export_personnel') {
     if(!in_array($type,['all','teachers','teaching-related','non-teaching','ao-ii'],true)){$type='all';}
     $q=trim((string)($_GET['q']??''));$area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
     $level=trim((string)($_GET['level']??''));$offering=trim((string)($_GET['offering']??''));$status=trim((string)($_GET['status']??''));$inventory=trim((string)($_GET['inventory']??''));
-    $where=[];$params=[];
+    $where=[notPsdsSql('p.position')];$params=[];
     if($q!==''){$where[]='(p.full_name LIKE ? OR p.employee_id LIKE ? OR p.position LIKE ? OR s.school_name LIKE ? OR s.school_id LIKE ? OR s.district LIKE ?)';array_push($params,"%$q%","%$q%","%$q%","%$q%","%$q%","%$q%");}
     if($area!==''){$where[]='s.area=?';$params[]=$area;}
     if($district!==''){$where[]='s.district=?';$params[]=$district;}
@@ -2217,13 +2217,13 @@ $pageTitles = [
                     WHERE p.inactive=0 AND s.inventory_uploaded_at IS NOT NULL AND '.$inventoryTeachingPositionSql.') inventory_teaching_total,
                 (SELECT COUNT(DISTINCT p.school_id) FROM school_personnel p JOIN schools s ON s.id=p.school_id
                     WHERE p.inactive=0 AND s.inventory_uploaded_at IS NOT NULL AND '.$inventoryTeachingPositionSql.') inventory_teaching_schools,
-                (SELECT COUNT(*) FROM school_personnel) personnel_total,
-                (SELECT COUNT(*) FROM school_personnel WHERE inactive=0) active_personnel_total,
+                (SELECT COUNT(*) FROM school_personnel WHERE '.notPsdsSql().') personnel_total,
+                (SELECT COUNT(*) FROM school_personnel WHERE inactive=0 AND '.notPsdsSql().') active_personnel_total,
                 (SELECT COUNT(*) FROM school_personnel WHERE inactive=0 AND TRIM(COALESCE(position,""))<>"" AND NOT '.$educationWorkforcePositionSql.') non_teaching_total,
                 (SELECT COUNT(*) FROM school_personnel WHERE inactive=0 AND
                     (LOWER(REPLACE(REPLACE(position,".",""),"-"," ")) LIKE "%administrative officer ii%"
                      OR LOWER(REPLACE(REPLACE(position,".",""),"-"," ")) LIKE "%ao ii%")) ao_ii_total,
-                (SELECT COUNT(DISTINCT school_id) FROM school_personnel) personnel_schools'
+                (SELECT COUNT(DISTINCT school_id) FROM school_personnel WHERE '.notPsdsSql().') personnel_schools'
         )->fetch();
         $internet = $pdo->query(
             'WITH ranked AS (
@@ -2744,7 +2744,7 @@ $pageTitles = [
         $connectivityStmt=$pdo->prepare('SELECT * FROM school_internet_connections WHERE school_id=? ORDER BY provider_name,project_name');$connectivityStmt->execute([$schoolDbId]);$connections=$connectivityStmt->fetchAll();$connectivity=$connections[0]??false;
         $assetStmt=$pdo->prepare('SELECT a.*,r.package_type,r.program_year FROM receipt_assets a JOIN receipts r ON r.id=a.receipt_id WHERE a.school_id=? ORDER BY a.created_at DESC,a.id DESC');
         $assetStmt->execute([$schoolDbId]);$assets=$assetStmt->fetchAll();
-        $personnelStmt=$pdo->prepare('SELECT * FROM school_personnel WHERE school_id=? ORDER BY inactive,position,last_name,first_name');
+        $personnelStmt=$pdo->prepare('SELECT * FROM school_personnel WHERE school_id=? AND '.notPsdsSql().' ORDER BY inactive,position,last_name,first_name');
         $personnelStmt->execute([$schoolDbId]);$personnelRecords=$personnelStmt->fetchAll();
         syncTeacherLaptopsFromAssets($pdo,(int)$schoolDbId);
         $profileTeacherLaptops=teacherLaptopRows($pdo,$schoolDbId);$profileLaptopSummary=teacherLaptopSummary($pdo,$schoolDbId);

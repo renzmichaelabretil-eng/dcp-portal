@@ -16,7 +16,7 @@ if(!array_key_exists('status',$_GET)&&in_array($directoryType,['teachers','teach
 $directoryAreas=$pdo->query('SELECT DISTINCT area FROM schools WHERE area<>"" ORDER BY (area+0),area')->fetchAll(PDO::FETCH_COLUMN);
 $directoryDistricts=$pdo->query('SELECT DISTINCT district FROM schools WHERE TRIM(district)<>"" ORDER BY district')->fetchAll(PDO::FETCH_COLUMN);
 $directoryOfferings=$pdo->query('SELECT DISTINCT curricular_offering FROM schools WHERE school_level="Secondary" AND TRIM(curricular_offering)<>"" ORDER BY curricular_offering')->fetchAll(PDO::FETCH_COLUMN);
-$masterStats=$pdo->query('SELECT COUNT(*) total_records,SUM(CASE WHEN inactive=0 THEN 1 ELSE 0 END) active_records,SUM(CASE WHEN inactive=1 THEN 1 ELSE 0 END) inactive_records,COUNT(DISTINCT school_id) schools FROM school_personnel')->fetch();
+$masterStats=$pdo->query('SELECT COUNT(*) total_records,SUM(CASE WHEN inactive=0 THEN 1 ELSE 0 END) active_records,SUM(CASE WHEN inactive=1 THEN 1 ELSE 0 END) inactive_records,COUNT(DISTINCT school_id) schools FROM school_personnel WHERE '.notPsdsSql())->fetch();
 
 $params=[];$where=[];
 if($directoryArea!==''){$where[]='s.area=?';$params[]=$directoryArea;}
@@ -39,6 +39,7 @@ if($directoryType==='teaching'){
     $summaryStmt=$pdo->prepare('SELECT district,COUNT(*) schools,COALESCE(SUM(teacher_count),0) teachers FROM schools WHERE '.implode(' AND ',$summaryWhere).' GROUP BY district ORDER BY district');
     $summaryStmt->execute($summaryParams);$districtTeachingSummary=$summaryStmt->fetchAll();
 }else{
+    $where[]=notPsdsSql('p.position');
     if($directoryStatus==='active'){$where[]='p.inactive=0';}
     if($directoryStatus==='inactive'){$where[]='p.inactive=1';}
     $teachingFilter=teachingPositionSql('p.position');
@@ -82,7 +83,7 @@ if($directoryType==='ao-ii' && dbTableExists($pdo,'ao_masterlist_assignments')){
 ?>
 <section class="panel">
   <div class="panel-head">
-    <div><h2><?= e($directoryLabel) ?></h2><p class="subtitle"><?= $directoryType==='teaching'?'School-level teacher totals from the first division teacher-count dataset. Open Teaching for named classroom and Master Teachers, or Teaching-Related for principals, PSDS, head teachers, and school heads.':($directoryType==='teachers'&&$directoryInventory==='uploaded'?'Active named Teaching records at schools with an uploaded inventory Excel workbook.':'The centralized, editable personnel registry built from uploaded school workbooks and manual updates.') ?></p></div>
+    <div><h2><?= e($directoryLabel) ?></h2><p class="subtitle"><?= $directoryType==='teaching'?'School-level teacher totals from the first division teacher-count dataset. Open Teaching for named classroom and Master Teachers, or Teaching-Related for principals, head teachers, and school heads.':($directoryType==='teachers'&&$directoryInventory==='uploaded'?'Active named Teaching records at schools with an uploaded inventory Excel workbook.':'The centralized, editable personnel registry built from uploaded school workbooks and manual updates.') ?></p></div>
     <div class="actions">
       <?php if($directoryType==='teaching'): ?><a class="btn" href="<?= e($schoolReportUrl) ?>"><span class="button-icon-symbol" aria-hidden="true">download</span>Generate Teacher-School Excel</a><?php else: ?><a class="btn secondary" href="<?= e($personnelReportUrl) ?>"><span class="button-icon-symbol" aria-hidden="true">download</span>Export Excel</a><a class="btn" href="<?= e(withReturnUrl('index.php?page=personnel-form&return=master',$directoryReturnUrl)) ?>"><span class="button-icon-symbol" aria-hidden="true">person_add</span>Add Personnel</a><?php endif; ?>
       <a class="btn secondary" href="index.php">← Dashboard</a>
