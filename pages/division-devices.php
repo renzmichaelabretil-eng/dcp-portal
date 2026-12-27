@@ -28,7 +28,7 @@ $shownValue = array_sum(array_map(static fn(array $row): float => (float)$row['t
       <p class="subtitle">Serialized devices recorded across the division. The complete report lists every school and device type.</p>
     </div>
     <div class="actions">
-      <a class="btn secondary" href="index.php?page=dashboard">← Dashboard</a>
+      <a class="btn secondary" href="index.php?page=dashboard"><span class="button-icon-symbol" aria-hidden="true">arrow_back</span>Dashboard</a>
       <a class="btn" href="index.php?action=export_division_device_totals"><span class="button-icon-symbol" aria-hidden="true">download</span>Generate Complete Report</a>
     </div>
   </div>

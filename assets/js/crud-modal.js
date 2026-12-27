@@ -26,7 +26,7 @@
   if (window.self !== window.top) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'crud-dialog';
-  dialog.innerHTML = '<div class="crud-dialog-head"><div><h2 data-crud-title>Manage record</h2><p class="subtitle" data-crud-subtitle></p></div><button type="button" class="crud-dialog-close" aria-label="Close">×</button></div><div class="crud-dialog-body" data-crud-body></div>';
+  dialog.innerHTML = '<div class="crud-dialog-head"><div><h2 data-crud-title>Manage record</h2><p class="subtitle" data-crud-subtitle></p></div><button type="button" class="crud-dialog-close" aria-label="Close"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></div><div class="crud-dialog-body" data-crud-body></div>';
   document.body.append(dialog);
   const body = dialog.querySelector('[data-crud-body]');
   const title = dialog.querySelector('[data-crud-title]');

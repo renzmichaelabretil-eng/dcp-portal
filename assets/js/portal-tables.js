@@ -14,11 +14,13 @@
     const headers = [...head.rows[0].cells];
     const simple = head.rows.length === 1 && headers.every(cell => cell.colSpan === 1 && cell.rowSpan === 1);
     const rows = [...table.tBodies].flatMap(body => [...body.rows]);
+    // Row spacing and column choices only help on longer lists.
+    if (rows.length < 6) { if (wrap.previousElementSibling?.matches('.portal-table-tools')) wrap.previousElementSibling.remove(); wrap.classList.add('short-table'); }
     const heading = wrap.closest('.panel,section')?.querySelector('h2,h3')?.textContent.trim() || 'Records';
     const oldTools = wrap.previousElementSibling?.matches('.portal-table-tools') ? wrap.previousElementSibling : null;
     const toolbar = oldTools || document.createElement('div');
     toolbar.className = 'portal-table-tools workspace-table-toolbar';
-    if (!oldTools) wrap.before(toolbar);
+    if (!oldTools && rows.length > 5) wrap.before(toolbar);
     const caption = document.createElement('div');
     caption.className = 'workspace-table-caption';
     const label = document.createElement('strong'); label.textContent = 'Records';
@@ -32,6 +34,11 @@
     new MutationObserver(() => { if (countFrame) return; countFrame = requestAnimationFrame(() => { countFrame = 0; updateCount(); }); }).observe(table, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style']});
     if (!simple) return;
     const regularRows = rows.filter(row => row.cells.length === headers.length && [...row.cells].every(cell => cell.colSpan === 1 && cell.rowSpan === 1));
+    // A column whose filled cells are all amounts lines up on the right, heading included.
+    const allNumbers = index => {
+      const values = regularRows.slice(0, 40).map(row => row.cells[index].textContent.trim()).filter(value => value && !/^[—–-]$/.test(value));
+      return values.length > 0 && values.every(value => /^[₱+\-−]?[\d,]+(\.\d+)?%?$/.test(value));
+    };
     headers.forEach((header, index) => {
       const title = headerLabel(header);
       let kind = '';
@@ -41,6 +48,9 @@
       else if (/^(school id|property number|serial number)$/i.test(title)) kind = 'identifier';
       else if (/^(teachers|receipts|total packages|quantity|packages|devices|amount|cost|value|teaching personnel)$/i.test(title)) kind = 'number';
       else if (/^(updated|date|date received)$/i.test(title)) kind = 'date';
+      else if (!/\b(id|area|year|years|account|contact|no\.?|number|select|rank|psgc)\b/i.test(title) && allNumbers(index)) kind = 'number';
+      else if (/^area$/i.test(title)) kind = 'area';
+      else if (/\bdistrict$/i.test(title)) kind = 'place';
       if (kind) [header, ...regularRows.map(row => row.cells[index])].forEach(cell => cell.dataset.columnKind = kind);
     });
     if (regularRows.length === rows.length) {

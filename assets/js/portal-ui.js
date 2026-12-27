@@ -10,11 +10,11 @@
     sidebar.id = sidebar.id || 'portal-navigation';
     const toggle = main.querySelector('.portal-menu-button') || document.createElement('button');
     toggle.type = 'button'; toggle.className = 'portal-menu-button';
-    toggle.textContent = '☰ Menu'; toggle.setAttribute('aria-controls', sidebar.id);
+    toggle.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">menu</span>Menu'; toggle.setAttribute('aria-controls', sidebar.id);
     toggle.setAttribute('aria-expanded', 'false');
     if (!toggle.isConnected) main.prepend(toggle);
     const close = document.createElement('button');
-    close.type = 'button'; close.className = 'portal-menu-close'; close.textContent = 'Close menu ×';
+    close.type = 'button'; close.className = 'portal-menu-close'; close.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">close</span>Close menu';
     sidebar.prepend(close);
     const shade = document.createElement('div'); shade.className = 'portal-menu-shade'; shade.hidden = true;
     document.body.append(shade);
@@ -76,10 +76,18 @@
     const current = nav?.querySelector('a.active');
     if (current) for (let el = current.parentElement; el && el !== document.body; el = el.parentElement) {
       if (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
-        el.scrollTop += current.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2; break;
+        // Leave the menu alone when the current page is already in view.
+        const spot = current.getBoundingClientRect(), box = el.getBoundingClientRect();
+        if (spot.top < box.top || spot.bottom > box.bottom - 40) el.scrollTop += spot.top - box.top - el.clientHeight / 2;
+        break;
       }
     }
   }
+  // On phones the tab row scrolls sideways: bring the open tab into view.
+  document.querySelectorAll('.portal-section-tabs,.personnel-tabs,.dashboard-section-nav').forEach(row => {
+    const tab = row.querySelector('.active,[aria-current],.btn:not(.secondary)');
+    if (tab && row.scrollWidth > row.clientWidth + 4) row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+  });
   document.querySelectorAll('input[type="password"]').forEach((input, index) => {
     if (input.closest('.portal-password')) return;
     input.id ||= 'portal-password-' + index;
@@ -106,7 +114,11 @@
   });
   document.querySelectorAll('.filters input:not([type="hidden"]), .filters select').forEach(control => {
     if (control.labels?.length || control.hasAttribute('aria-label')) return;
-    const label = control.placeholder || control.options?.[0]?.textContent || control.name.replaceAll('_', ' ');
+    const first = control.options?.[0]?.textContent.trim() || '';
+    const known = {'Elementary & Secondary':'School level', 'All received years':'Year received', 'All secondary offerings':'Secondary offering'};
+    const plain = first.replace(/^(all|any|select|choose)\s+(an?\s+|the\s+)?/i, '');
+    const single = known[first] || (plain === first ? '' : plain.replace(/ies$/, 'y').replace(/(us|x)es$/, '$1').replace(/([^su])s$/, '$1'));
+    const label = control.placeholder || single.charAt(0).toUpperCase() + single.slice(1) || control.name.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
     if (label) control.setAttribute('aria-label', label);
   });
   document.querySelectorAll('.table-wrap').forEach((wrap, index) => {

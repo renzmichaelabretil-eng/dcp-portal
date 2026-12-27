@@ -23,7 +23,7 @@ if($selectedArea!==''){
 ?>
 
 <section class="area-upload-hero progress-tone <?= e($divisionTone) ?>">
-  <div><span class="area-eyebrow">Division monitoring</span><h2>Inventory workbook participation</h2><p>Track submission progress across <?= number_format(count($areaRows)) ?> areas and identify where follow-up is needed.</p></div>
+  <div><h2>Inventory workbook participation</h2><p>Track submission progress across <?= number_format(count($areaRows)) ?> areas and identify where follow-up is needed.</p></div>
   <div class="area-hero-progress"><strong><?= e((string)$divisionPercent) ?>%</strong><span>division completion</span></div>
 </section>
 
@@ -36,7 +36,7 @@ if($selectedArea!==''){
 
 <section class="area-chart-grid">
   <article class="area-chart-panel">
-    <div class="area-chart-heading"><div><span>Area comparison</span><h2>Excel upload completion</h2></div><small>Percentage of registered schools</small></div>
+    <div class="area-chart-heading"><div><h2>Excel upload completion</h2></div><small>Percentage of registered schools</small></div>
     <div class="area-bar-chart" role="img" aria-label="Excel upload completion percentage by area">
       <?php foreach($areaRows as $area): $chartTotal=(int)$area['total_schools'];$chartUploaded=(int)$area['uploaded_schools'];$chartPercent=$chartTotal?round($chartUploaded/$chartTotal*100,1):0;$chartTone=$progressTone((float)$chartPercent); ?>
       <a class="area-chart-row progress-tone <?= e($chartTone) ?>" href="index.php?page=area-upload-progress&amp;area=<?= rawurlencode((string)$area['area']) ?>">
@@ -47,7 +47,7 @@ if($selectedArea!==''){
     <div class="area-chart-axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
   </article>
   <article class="area-chart-panel area-donut-panel progress-tone <?= e($divisionTone) ?>">
-    <div class="area-chart-heading"><div><span>Division status</span><h2>Uploaded vs pending</h2></div></div>
+    <div class="area-chart-heading"><div><h2>Uploaded vs pending</h2></div></div>
     <div class="area-donut-layout">
       <div class="area-donut" style="--angle:<?= number_format(min(100,$divisionPercent)*3.6,2,'.','') ?>deg" aria-label="<?= e((string)$divisionPercent) ?> percent complete"><div><strong><?= e((string)$divisionPercent) ?>%</strong><span>complete</span></div></div>
       <div class="area-chart-legend"><div><i class="uploaded"></i><span>Uploaded<strong><?= number_format($divisionUploaded) ?></strong></span></div><div><i class="pending"></i><span>Pending<strong><?= number_format(max(0,$divisionTotal-$divisionUploaded)) ?></strong></span></div><?php if($divisionUploaded<(int)ceil($divisionTotal*.5)): ?><div class="area-target-note"><strong><?= number_format(max(0,(int)ceil($divisionTotal*.5)-$divisionUploaded)) ?></strong><span>more uploads to reach 50%</span></div><?php endif; ?></div>
@@ -55,7 +55,7 @@ if($selectedArea!==''){
   </article>
 </section>
 
-<div class="area-section-heading"><div><span>Area overview</span><h2>Select an area to inspect its schools</h2></div><small>Updated from recorded inventory workbook uploads</small></div>
+<div class="area-section-heading"><div><h2>Select an area to inspect its schools</h2></div><small>Updated from recorded inventory workbook uploads</small></div>
 
 <section class="area-progress-grid">
 <?php foreach($areaRows as $area): $total=(int)$area['total_schools'];$uploaded=(int)$area['uploaded_schools'];$pending=$total-$uploaded;$percent=$total?round($uploaded/$total*100,1):0;$areaTone=$progressTone((float)$percent); ?>

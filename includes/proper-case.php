@@ -68,3 +68,11 @@ function properPersonnel(array $person): array {
     }
     return $person;
 }
+
+/** Date hired for lists. Blank workbook cells were read as 1970-01-01, so that date means nothing was recorded. */
+function hiredDate(?string $value): string {
+    $value = trim((string)$value);
+    if ($value === '' || $value === '1970-01-01' || $value === '0000-00-00') { return 'Not recorded'; }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    return $date && $date->format('Y-m-d') === $value ? $date->format('M j, Y') : $value;
+}

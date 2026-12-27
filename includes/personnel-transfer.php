@@ -13,7 +13,7 @@ function personnelTransferDestination(PDO $pdo,int $personId,int $sourceId,strin
 function personnelTransferControl(PDO $pdo):void {
     $options=$pdo->query('SELECT school_id,school_name FROM schools ORDER BY school_name')->fetchAll(PDO::FETCH_ASSOC);
     ?>
-    <div class="wide"><label><input type="checkbox" name="transfer_enabled" value="1" onchange="const s=this.closest('div').querySelector('select');s.disabled=!this.checked;s.required=this.checked;"> Transferred to</label>
+    <div class="wide"><label class="check-option"><input type="checkbox" name="transfer_enabled" value="1" onchange="const s=this.closest('div').querySelector('select');s.disabled=!this.checked;s.required=this.checked;"> Transfer to another school</label>
     <select name="transfer_school_code" disabled aria-label="Destination School ID and school name"><option value="">Choose School ID — School name</option><?php foreach($options as $o):?><option value="<?= e((string)$o['school_id']) ?>"><?= e($o['school_id'].' — '.$o['school_name']) ?></option><?php endforeach;?></select>
     <div class="muted">Saving moves this personnel record to the selected school. Equipment assignments are not transferred.</div></div>
     <?php

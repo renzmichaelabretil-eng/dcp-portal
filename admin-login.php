@@ -40,7 +40,7 @@ unset($_SESSION['login_error']);
         <button class="btn" type="submit">Sign in as Admin</button>
       </form>
       <p class="login-footnote">Need access? Contact your division ICT administrator.</p>
-      <p class="login-footnote"><a href="school-portal.php"><span aria-hidden="true">←</span> School sign-in</a></p>
+      <p class="login-footnote"><a href="school-portal.php"><span class="button-icon-symbol" aria-hidden="true">arrow_back</span>School sign-in</a></p>
     </section>
   </main>
 <?php dcpScripts(true); ?>

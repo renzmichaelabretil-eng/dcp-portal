@@ -53,6 +53,7 @@ function dcpStyles(): void
 {
     $base = DCP_ROOT . '/assets/css/';
     $version = dcpAssetVersion($base . 'app.css');
+    echo '<link rel="preload" href="assets/fonts/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>' . PHP_EOL;
     echo '<link rel="stylesheet" href="assets/css/app.css?v=' . $version . '">' . PHP_EOL;
     // Draw the page only after the scripts at the end have arranged the menu and tables, so nothing jumps.
     // Browsers that do not know this line ignore it.

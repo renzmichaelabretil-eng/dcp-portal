@@ -186,7 +186,7 @@ $schoolSortHeader=static function(string $field,string $label)use($schoolSort,$s
     <?php if(!$participationRows): ?><tr><td colspan="6" class="empty"><?= $schoolSearch!==''?'No schools match “'.e($schoolSearch).'”.':'No schools are recorded yet.' ?></td></tr><?php endif; ?>
     </tbody>
   </table></div>
-  <?php if($schoolPages > 1): ?><div class="pagination"><span>Page <?= $schoolPage ?> of <?= $schoolPages ?> · <?= number_format($participatingSchoolCount) ?> schools</span><div class="actions"><?php if($schoolPage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['school_page'=>$schoolPage-1],'school-participation')) ?>">← Previous</a><?php endif; ?><?php if($schoolPage<$schoolPages): ?><a class="btn secondary small" href="<?= e($pageUrl(['school_page'=>$schoolPage+1],'school-participation')) ?>">Next →</a><?php endif; ?></div></div><?php endif; ?>
+  <?php if($schoolPages > 1): ?><div class="pagination"><span>Page <?= $schoolPage ?> of <?= $schoolPages ?> · <?= number_format($participatingSchoolCount) ?> schools</span><div class="actions"><?php if($schoolPage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['school_page'=>$schoolPage-1],'school-participation')) ?>">Previous</a><?php endif; ?><?php if($schoolPage<$schoolPages): ?><a class="btn secondary small" href="<?= e($pageUrl(['school_page'=>$schoolPage+1],'school-participation')) ?>">Next</a><?php endif; ?></div></div><?php endif; ?>
 </section>
 
 <?php if ($selectedRequest): ?>
@@ -278,7 +278,7 @@ $schoolSortHeader=static function(string $field,string $label)use($schoolSort,$s
       </tbody>
     </table>
   </div>
-  <?php if($activityPages > 1): ?><div class="pagination"><span>Page <?= $activityPage ?> of <?= $activityPages ?> · <?= number_format($requestTotal) ?> changes</span><div class="actions"><?php if($activityPage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['activity_page'=>$activityPage-1],'portal-activity')) ?>">← Previous</a><?php endif; ?><?php if($activityPage<$activityPages): ?><a class="btn secondary small" href="<?= e($pageUrl(['activity_page'=>$activityPage+1],'portal-activity')) ?>">Next →</a><?php endif; ?></div></div><?php endif; ?>
+  <?php if($activityPages > 1): ?><div class="pagination"><span>Page <?= $activityPage ?> of <?= $activityPages ?> · <?= number_format($requestTotal) ?> changes</span><div class="actions"><?php if($activityPage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['activity_page'=>$activityPage-1],'portal-activity')) ?>">Previous</a><?php endif; ?><?php if($activityPage<$activityPages): ?><a class="btn secondary small" href="<?= e($pageUrl(['activity_page'=>$activityPage+1],'portal-activity')) ?>">Next</a><?php endif; ?></div></div><?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -306,6 +306,6 @@ $schoolSortHeader=static function(string $field,string $label)use($schoolSort,$s
       </tbody>
     </table>
   </div>
-  <?php if($profilePages > 1): ?><div class="pagination"><span>Page <?= $profilePage ?> of <?= $profilePages ?> · <?= number_format($submissionTotal) ?> changes</span><div class="actions"><?php if($profilePage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['profile_page'=>$profilePage-1],'profile-activity')) ?>">← Previous</a><?php endif; ?><?php if($profilePage<$profilePages): ?><a class="btn secondary small" href="<?= e($pageUrl(['profile_page'=>$profilePage+1],'profile-activity')) ?>">Next →</a><?php endif; ?></div></div><?php endif; ?>
+  <?php if($profilePages > 1): ?><div class="pagination"><span>Page <?= $profilePage ?> of <?= $profilePages ?> · <?= number_format($submissionTotal) ?> changes</span><div class="actions"><?php if($profilePage>1): ?><a class="btn secondary small" href="<?= e($pageUrl(['profile_page'=>$profilePage-1],'profile-activity')) ?>">Previous</a><?php endif; ?><?php if($profilePage<$profilePages): ?><a class="btn secondary small" href="<?= e($pageUrl(['profile_page'=>$profilePage+1],'profile-activity')) ?>">Next</a><?php endif; ?></div></div><?php endif; ?>
 </section>
 <?php endif; ?>
