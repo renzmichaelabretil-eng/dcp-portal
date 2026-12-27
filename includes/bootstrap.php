@@ -11,6 +11,8 @@ if (!is_dir($dcpSessionPath)) {
     mkdir($dcpSessionPath, 0775, true);
 }
 ini_set('session.save_path', $dcpSessionPath);
+// Keep page scripts from reading the sign-in cookie.
+ini_set('session.cookie_httponly', '1');
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
