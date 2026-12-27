@@ -55,6 +55,30 @@
     });
     setOpen(false);
     document.querySelectorAll('.nav a.active').forEach(link => link.setAttribute('aria-current', 'page'));
+    const nav = sidebar.querySelector('.nav');
+    const links = nav ? [...nav.querySelectorAll('a')] : [];
+    if (links.length > 15) {
+      const box = document.createElement('div'); box.className = 'nav-search';
+      const find = document.createElement('input'); find.type = 'search'; find.placeholder = 'Find a page'; find.setAttribute('aria-label', 'Find a page in the menu');
+      const none = document.createElement('p'); none.textContent = 'No page with that name.'; none.hidden = true; none.setAttribute('role', 'status');
+      find.oninput = () => {
+        const words = find.value.trim().toLowerCase().split(/\s+/);
+        links.forEach(link => { const text = link.lastElementChild.textContent.toLowerCase(); link.hidden = !words.every(word => text.includes(word)); });
+        nav.querySelectorAll('.nav-group').forEach(group => { group.hidden = !group.querySelector('a:not([hidden])'); });
+        none.hidden = links.some(link => !link.hidden);
+      };
+      find.onkeydown = event => {
+        if (event.key === 'Enter') { event.preventDefault(); if (find.value.trim()) links.find(link => !link.hidden)?.click(); }
+        if (event.key === 'Escape' && find.value) { event.stopPropagation(); find.value = ''; find.oninput(); }
+      };
+      box.append(find, none); nav.prepend(box);
+    }
+    const current = nav?.querySelector('a.active');
+    if (current) for (let el = current.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTop += current.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2; break;
+      }
+    }
   }
   document.querySelectorAll('input[type="password"]').forEach((input, index) => {
     if (input.closest('.portal-password')) return;

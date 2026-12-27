@@ -50,7 +50,7 @@ if($selectedArea!==''){
     <div class="area-chart-heading"><div><span>Division status</span><h2>Uploaded vs pending</h2></div></div>
     <div class="area-donut-layout">
       <div class="area-donut" style="--angle:<?= number_format(min(100,$divisionPercent)*3.6,2,'.','') ?>deg" aria-label="<?= e((string)$divisionPercent) ?> percent complete"><div><strong><?= e((string)$divisionPercent) ?>%</strong><span>complete</span></div></div>
-      <div class="area-chart-legend"><div><i class="uploaded"></i><span>Uploaded<strong><?= number_format($divisionUploaded) ?></strong></span></div><div><i class="pending"></i><span>Pending<strong><?= number_format(max(0,$divisionTotal-$divisionUploaded)) ?></strong></span></div><div class="area-target-note"><strong><?= number_format(max(0,(int)ceil($divisionTotal*.5)-$divisionUploaded)) ?></strong><span>more uploads to reach 50%</span></div></div>
+      <div class="area-chart-legend"><div><i class="uploaded"></i><span>Uploaded<strong><?= number_format($divisionUploaded) ?></strong></span></div><div><i class="pending"></i><span>Pending<strong><?= number_format(max(0,$divisionTotal-$divisionUploaded)) ?></strong></span></div><?php if($divisionUploaded<(int)ceil($divisionTotal*.5)): ?><div class="area-target-note"><strong><?= number_format(max(0,(int)ceil($divisionTotal*.5)-$divisionUploaded)) ?></strong><span>more uploads to reach 50%</span></div><?php endif; ?></div>
     </div>
   </article>
 </section>

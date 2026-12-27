@@ -15,7 +15,7 @@ foreach($contacts as $c){$position=strtolower((string)$c['position']);if(str_con
 $areas=$pdo->query('SELECT DISTINCT area FROM schools WHERE area<>"" ORDER BY area')->fetchAll(PDO::FETCH_COLUMN);
 $districtOptions=$pdo->query('SELECT DISTINCT district FROM schools WHERE district<>"" ORDER BY district')->fetchAll(PDO::FETCH_COLUMN);
 $renderContact=static function(array $person):void { ?>
-<div><strong><?= e((string)$person['full_name']) ?></strong><div class="muted"><?= e((string)$person['position']) ?></div>
+<div><strong><?= e(personDisplayName($person['full_name'])) ?></strong><div class="muted"><?= e((string)$person['position']) ?></div>
 <?php if($person['deped_email']):?><div><a href="mailto:<?= e((string)$person['deped_email']) ?>"><?= e((string)$person['deped_email']) ?></a></div><?php endif;?>
 <?php if($person['mobile_1']):?><div class="muted"><?= e((string)$person['mobile_1']) ?></div><?php endif;?></div>
 <?php }; ?>
@@ -28,7 +28,7 @@ $renderContact=static function(array $person):void { ?>
 <div class="table-wrap"><table><thead><tr><th>School</th><th>Area / District</th><th>PSDS</th><th>School leadership</th><th>Inventory contact</th><th>Network administrator</th><th>Action</th></tr></thead><tbody>
 <?php foreach($leadSchools as $school):?><tr><td><a class="school-name" href="index.php?page=school-profile&amp;id=<?= (int)$school['id'] ?>"><?= e((string)$school['school_name']) ?></a><div class="muted"><?= e((string)$school['school_id']) ?></div></td><td>Area <?= e((string)$school['area']) ?><div class="muted"><?= e((string)$school['district']) ?></div></td>
 <td><?php $currentPsds=currentDistrictPsds((string)$school['district']); ?><strong><?= e($currentPsds ?: ($currentPsds === '' ? 'Not designated in current roster' : 'District requires roster mapping')) ?></strong></td>
-<td><?php $list=$heads[(int)$school['id']]??[];if($list){foreach($list as $person)$renderContact($person);}else{echo e((string)($school['school_head']?:'Not recorded'));}?></td>
-<td><?= e((string)($school['inventory_clerk']?:'Not recorded')) ?></td><td><?= e((string)($school['network_administrator']?:'Not recorded')) ?></td>
+<td><?php $list=$heads[(int)$school['id']]??[];if($list){foreach($list as $person)$renderContact($person);}else{echo e(personDisplayName($school['school_head'])?:'Not recorded');}?></td>
+<td><?= e(personDisplayName($school['inventory_clerk'])?:'Not recorded') ?></td><td><?= e(personDisplayName($school['network_administrator'])?:'Not recorded') ?></td>
 <td><a class="btn secondary small" href="index.php?page=school-form&amp;id=<?= (int)$school['id'] ?>">Update contacts</a></td></tr><?php endforeach;?>
 <?php if(!$leadSchools):?><tr><td class="empty" colspan="7">No schools match these filters.</td></tr><?php endif;?></tbody></table></div></section>

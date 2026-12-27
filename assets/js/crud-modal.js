@@ -33,7 +33,7 @@
   const subtitle = dialog.querySelector('[data-crud-subtitle]');
   const close = () => dialog.close();
   dialog.querySelector('.crud-dialog-close').addEventListener('click', close);
-  dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+  dialog.addEventListener('click', event => { if (event.target === dialog && !body.querySelector('[data-crud-modal-form]')) close(); });
 
   const openContent = (heading, content, note = '') => {
     title.textContent = heading || 'Manage record';
@@ -93,7 +93,7 @@
       event.preventDefault(); form.hidden = false; openContent(heading, form);
     }));
     if (form.dataset.crudAutoOpen === '1') { form.hidden = false; openContent(heading, form); }
-    dialog.addEventListener('close', () => { if (body.contains(form)) { form.hidden = true; placeholder.after(form); } });
+    dialog.addEventListener('close', () => { if (body.contains(form) || !form.isConnected) { form.hidden = true; placeholder.after(form); } });
   });
 
   const confirmText = element => {
@@ -110,10 +110,11 @@
     form.addEventListener('submit', event => {
       if (form.dataset.modalConfirmed === '1') { delete form.dataset.modalConfirmed; return; }
       event.preventDefault();
+      const inDialog = body.contains(form), heading = title.textContent;
       const box = document.createElement('div');
       box.innerHTML = '<p class="crud-confirm-message"></p><div class="actions"><button type="button" class="btn danger" data-confirm-yes>Confirm</button><button type="button" class="btn secondary" data-confirm-no>Cancel</button></div>';
       box.querySelector('.crud-confirm-message').textContent = message;
-      box.querySelector('[data-confirm-no]').onclick = close;
+      box.querySelector('[data-confirm-no]').onclick = () => inDialog ? openContent(heading, form) : close();
       box.querySelector('[data-confirm-yes]').onclick = () => { form.dataset.modalConfirmed = '1'; close(); restoreDetachedForm(form); form.requestSubmit(); };
       openContent('Please confirm', box, 'Review this action before continuing.');
     });

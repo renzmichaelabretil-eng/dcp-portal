@@ -13,3 +13,18 @@ function notPsdsSql(string $column = 'position'): string {
     $value = 'LOWER(REPLACE(REPLACE(REPLACE(COALESCE('.$column.',""),"-"," "),"  "," "),"  "," "))';
     return '('.$value.' NOT LIKE "%district supervisor%" AND '.$value.' NOT LIKE "%psds%" AND '.$value.' NOT LIKE "%p.s.d.s%")';
 }
+
+// Uploaded names often end with " - <employee ID>". Lists show the ID on its own line, so drop that copy.
+function personnelListName(array $person): string {
+    $name=trim((string)($person['full_name']??''));$id=trim((string)($person['employee_id']??''));
+    if($id===''){return $name;}
+    $short=rtrim((string)preg_replace('/\s+-\s*'.preg_quote($id,'/').'$/u','',$name));
+    return $short!==''?$short:$name;
+}
+
+/** Same clean-up for free-text names that have no separate ID, such as an accountable person. */
+function personDisplayName(?string $name): string {
+    $name=trim((string)$name);
+    $short=trim((string)preg_replace('/\s+-\s*\d{4,}$/','',$name));
+    return $short!==''?$short:$name;
+}

@@ -35,8 +35,9 @@
     headers.forEach((header, index) => {
       const title = headerLabel(header);
       let kind = '';
-      if (/^(school|school name|personnel \/ employee id|name|full name|personnel)$/i.test(title)) kind = 'identity';
-      else if (/^(action|actions)$/i.test(title)) kind = 'actions';
+      if (/^(school|school name|recipient school|personnel \/ employee id|name|full name|personnel|admin|account|plan)$/i.test(title)) kind = 'identity';
+      else if (/^20\d\d$/.test(title)) kind = 'year';
+      else if (/^(action|actions|view)$/i.test(title)) kind = 'actions';
       else if (/^(school id|property number|serial number)$/i.test(title)) kind = 'identifier';
       else if (/^(teachers|receipts|total packages|quantity|packages|devices|amount|cost|value|teaching personnel)$/i.test(title)) kind = 'number';
       else if (/^(updated|date|date received)$/i.test(title)) kind = 'date';
@@ -45,6 +46,15 @@
     if (regularRows.length === rows.length) {
       const identity = headers.findIndex(header => header.dataset.columnKind === 'identity');
       if (identity >= 0) [headers[identity], ...regularRows.map(row => row.cells[identity])].forEach(cell => cell.dataset.pinnedColumn = 'identity');
+    }
+    // On phones every list with four or more columns becomes a set of cards.
+    if (headers.length >= 4 && !wrap.classList.contains('card-list')) {
+      const titleIndex = Math.max(0, headers.findIndex(header => header.dataset.columnKind === 'identity'));
+      regularRows.forEach(row => [...row.cells].forEach((cell, index) => {
+        if (index === titleIndex) cell.classList.add('card-title');
+        else if (cell.dataset.columnKind !== 'actions' && !cell.dataset.label) cell.dataset.label = headerLabel(headers[index]);
+      }));
+      wrap.classList.add('card-list', 'auto-cards', 'actions-below');
     }
     if (headers.length < 5 || regularRows.length !== rows.length) return;
     const menu = document.createElement('details'); menu.className = 'workspace-columns';

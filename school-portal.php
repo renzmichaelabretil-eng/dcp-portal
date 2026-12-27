@@ -529,7 +529,7 @@ if (empty($_SESSION['school_authenticated'])):
         </form>
       </div>
       <?php endif; ?>
-      <p class="login-footnote">Authorized school accounts only. Updates are saved directly after confirmation.</p>
+      <p class="login-footnote">Authorized school accounts only. Updates are saved right away.</p>
       <div class="school-admin-login-divider"><span>ICT ADMINISTRATION</span></div>
       <a class="btn secondary school-admin-login-button" href="admin-login.php"><span class="button-icon-symbol" aria-hidden="true">admin_panel_settings</span>Admin Login</a>
       </div>
@@ -595,14 +595,24 @@ $receipts = $receiptsStmt->fetchAll();
 $editReceiptId = filter_input(INPUT_GET, 'edit_receipt', FILTER_VALIDATE_INT) ?: 0;
 $editReceipt = null;
 if ($editReceiptId > 0) { $stmt=$pdo->prepare('SELECT * FROM receipts WHERE id=? AND school_id=?');$stmt->execute([$editReceiptId,$schoolId]);$editReceipt=$stmt->fetch()?:null; }
+$assetSearch = (string)($_GET['view'] ?? '') === 'assets' ? trim((string)($_GET['asset_q'] ?? '')) : '';
+$assetWhere = 'a.school_id=?';
+$assetParams = [$schoolId];
+foreach (array_slice(preg_split('/\s+/', $assetSearch, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 6) as $assetWord) {
+    $assetWhere .= ' AND CONCAT_WS(" ",a.item_type,a.property_no,a.serial_no,a.brand,a.model,a.current_location,a.accountable_officer,a.end_user,a.condition_status,r.package_type,r.program_year) LIKE ?';
+    $assetParams[] = '%' . addcslashes($assetWord, '%_\\') . '%';
+}
+$assetMatchStmt = $pdo->prepare('SELECT COUNT(*) FROM receipt_assets a JOIN receipts r ON r.id=a.receipt_id WHERE ' . $assetWhere);
+$assetMatchStmt->execute($assetParams);
+$assetMatchCount = (int)$assetMatchStmt->fetchColumn();
 $assetsStmt = $pdo->prepare(
     'SELECT a.*,r.program_year,r.package_type
      FROM receipt_assets a JOIN receipts r ON r.id=a.receipt_id
-     WHERE a.school_id=?
+     WHERE ' . $assetWhere . '
      ORDER BY a.updated_at DESC,a.id DESC
      LIMIT 250'
 );
-$assetsStmt->execute([$schoolId]);
+$assetsStmt->execute($assetParams);
 $assets = $assetsStmt->fetchAll();
 $chartAssetsStmt = $pdo->prepare('SELECT item_type,condition_status FROM receipt_assets WHERE school_id=?');
 $chartAssetsStmt->execute([$schoolId]);
@@ -670,7 +680,7 @@ $schoolPortalViews = [
     'personnel' => ['Personnel', 'Keep your staff list and contact details current'],
     'teacher-laptops' => ['Teacher Laptops', 'Which teachers have laptops, and their condition'],
     'internet' => ['Internet Providers', 'Internet connections and providers for your school'],
-    'inventory-upload' => ['Legacy Excel Import', 'Optional: bring in records from an old inventory workbook'],
+    'inventory-upload' => ['Import from Excel', 'Optional: bring in records from an old inventory workbook'],
     'profile' => ['School Profile', 'Address, school head and location'],
     'activity' => ['Change History', 'Updates saved from this school account'],
     'account' => ['Account', 'Your Google sign-in and portal access'],
@@ -734,11 +744,21 @@ foreach (array_values($packageTypeTotals) as $index => $total) {
 }
 $packageDonutGradient = $packageDonutSegments ? 'conic-gradient(' . implode(', ', $packageDonutSegments) . ')' : 'conic-gradient(#e9edf3 0 100%)';
 $profileReady = trim((string)($details['complete_address']??''))!=='' && trim((string)($details['school_head']??''))!=='';
-$connectivityReady = trim((string)($primaryConnection['access_status']??''))!=='';
+$activeConnectionCount = count(array_filter($connections, static fn(array $row): bool => (string)($row['connection_status'] ?? 'Active') === 'Active'));
+$connectivityReady = $activeConnectionCount > 0 || trim((string)($primaryConnection['access_status']??''))!=='';
 $inventoryReady = $assetCount > 0;
 $personnelReady = count($personnelRecords) > 0;
 $workspaceStepsComplete = count(array_filter([$profileReady,$connectivityReady,$inventoryReady,$personnelReady]));
 $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
+$workspaceNext = null;
+foreach ([
+    [$profileReady, 'Add your school address and school head', 'Open school profile', 'school-portal.php?view=profile'],
+    [$connectivityReady, 'Add your internet connection', 'Add internet', 'school-portal.php?view=internet'],
+    [$inventoryReady, $receipts ? 'Add your ICT equipment' : 'Add the first package your school received', $receipts ? 'Add equipment' : 'Add a package', $receipts ? 'school-portal.php?view=assets&section=manage' : 'school-portal.php?view=packages&section=manage'],
+    [$personnelReady, 'Add your school personnel', 'Add personnel', 'school-portal.php?view=personnel'],
+] as [$stepReady, $stepTitle, $stepButton, $stepUrl]) {
+    if (!$stepReady) { $workspaceNext = [$stepTitle, $stepButton, $stepUrl]; break; }
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -771,7 +791,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
       </div>
       <div class="nav-group"><span class="nav-group-label">Tools &amp; Account</span>
         <a class="<?= $schoolPortalNavClass('activity') ?>" href="school-portal.php?view=activity"><span class="icon" aria-hidden="true">history</span><span>Change History</span></a>
-        <a class="<?= $schoolPortalNavClass('inventory-upload') ?>" href="school-portal.php?view=inventory-upload"><span class="icon" aria-hidden="true">table_view</span><span>Legacy Excel Import</span></a>
+        <a class="<?= $schoolPortalNavClass('inventory-upload') ?>" href="school-portal.php?view=inventory-upload"><span class="icon" aria-hidden="true">table_view</span><span>Import from Excel</span></a>
         <a class="<?= $schoolPortalNavClass('account') ?>" href="school-portal.php?view=account"><span class="icon" aria-hidden="true">settings</span><span>Account</span></a>
         <form method="post" class="nav-logout-form"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="school_logout"><button class="nav-logout-button" type="submit"><span class="icon" aria-hidden="true">logout</span><span>Log Out</span></button></form>
       </div>
@@ -803,38 +823,26 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
 
     <?php if ($schoolPortalView === 'dashboard'): ?>
     <section class="school-workspace-hero">
-      <div><span class="school-hero-kicker"><?php $schoolHour=(int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('G'); ?><?= $schoolHour < 12 ? 'Good morning' : ($schoolHour < 18 ? 'Good afternoon' : 'Good evening') ?></span><h2><?= e($school['school_name']) ?></h2><p>Keep your school's ICT records up to date: equipment, packages, personnel and internet access, all in one place. No spreadsheet needed.</p></div>
-      <div class="workspace-progress"><strong><?= $workspacePercent ?>%</strong><span>basic setup complete</span><div class="workspace-progress-track"><i style="width:<?= $workspacePercent ?>%"></i></div></div>
+      <div><span class="school-hero-kicker"><?php $schoolHour=(int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('G'); ?><?= $schoolHour < 12 ? 'Good morning' : ($schoolHour < 18 ? 'Good afternoon' : 'Good evening') ?></span><?php if ($workspaceNext): ?><h2><?= e($workspaceNext[0]) ?></h2><p>This is the next step to complete your school records.</p><a class="btn hero-action" href="<?= e($workspaceNext[2]) ?>"><?= e($workspaceNext[1]) ?></a><?php else: ?><h2>All 4 sections have records</h2><p>Update them whenever equipment, personnel or internet service changes.</p><?php endif; ?></div>
+      <div class="workspace-progress"><strong><?= $workspacePercent ?>%</strong><span><?= $workspaceStepsComplete ?> of 4 sections done</span><div class="workspace-progress-track"><i style="width:<?= $workspacePercent ?>%"></i></div></div>
     </section>
-    <section class="cards">
-      <div class="card"><span>Package Records</span><strong><?= number_format(count($receipts)) ?></strong><small>DCP and ICT packages linked to your school</small></div>
-      <div class="card"><span>ICT Equipment</span><strong><?= number_format($assetCount) ?></strong><small>items maintained in your digital inventory</small></div>
-      <div class="card"><span>Personnel</span><strong><?= number_format(count($personnelRecords)) ?></strong><small>school workforce records</small></div>
-      <div class="card"><span>Internet Connections</span><strong><?= number_format(count($connections)) ?></strong><small>provider records for your school</small></div>
-    </section>
-
-    <section class="panel workspace-checklist"><div class="panel-head"><div><h2>School data checklist</h2><p class="subtitle">Complete these sections once, then update records whenever something changes.</p></div><span class="summary-chip"><strong><?= $workspaceStepsComplete ?>/4</strong> ready</span></div><div class="workspace-step-grid"><a href="school-portal.php?view=profile" class="workspace-step <?= $profileReady?'complete':'' ?>"><span class="<?= $profileReady?'step-icon':'' ?>"><?= $profileReady?'check':'1' ?></span><div><strong>School profile</strong><small><?= $profileReady?'Basic information recorded':'Add address and school head' ?></small></div></a><a href="school-portal.php?view=internet" class="workspace-step <?= $connectivityReady?'complete':'' ?>"><span class="<?= $connectivityReady?'step-icon':'' ?>"><?= $connectivityReady?'check':'2' ?></span><div><strong>Internet access</strong><small><?= $connectivityReady?'Connectivity recorded':'Add at least one ISP connection' ?></small></div></a><a href="school-portal.php?view=assets&amp;section=inventory" class="workspace-step <?= $inventoryReady?'complete':'' ?>"><span class="<?= $inventoryReady?'step-icon':'' ?>"><?= $inventoryReady?'check':'3' ?></span><div><strong>ICT inventory</strong><small><?= $inventoryReady?number_format($assetCount).' equipment items':'Add equipment directly' ?></small></div></a><a href="school-portal.php?view=personnel" class="workspace-step <?= $personnelReady?'complete':'' ?>"><span class="<?= $personnelReady?'step-icon':'' ?>"><?= $personnelReady?'check':'4' ?></span><div><strong>Personnel</strong><small><?= $personnelReady?number_format(count($personnelRecords)).' personnel records':'Add personnel directly' ?></small></div></a></div></section>
+    <section class="panel workspace-checklist"><div class="panel-head"><div><h2>School data checklist</h2><p class="subtitle">Select a section to open it.</p></div></div><div class="workspace-step-grid"><a href="school-portal.php?view=profile" class="workspace-step <?= $profileReady?'complete':'' ?>"><span class="<?= $profileReady?'step-icon':'' ?>"><?= $profileReady?'check':'1' ?></span><div><strong>School profile</strong><small><?= $profileReady?'Basic information recorded':'Add address and school head' ?></small></div></a><a href="school-portal.php?view=internet" class="workspace-step <?= $connectivityReady?'complete':'' ?>"><span class="<?= $connectivityReady?'step-icon':'' ?>"><?= $connectivityReady?'check':'2' ?></span><div><strong>Internet access</strong><small><?= $connectivityReady?number_format($activeConnectionCount).' active connection'.($activeConnectionCount===1?'':'s'):'Add your internet provider' ?></small></div></a><a href="school-portal.php?view=assets&amp;section=inventory" class="workspace-step <?= $inventoryReady?'complete':'' ?>"><span class="<?= $inventoryReady?'step-icon':'' ?>"><?= $inventoryReady?'check':'3' ?></span><div><strong>ICT inventory</strong><small><?= $inventoryReady?number_format($assetCount).' equipment items':'Add equipment directly' ?></small></div></a><a href="school-portal.php?view=personnel" class="workspace-step <?= $personnelReady?'complete':'' ?>"><span class="<?= $personnelReady?'step-icon':'' ?>"><?= $personnelReady?'check':'4' ?></span><div><strong>Personnel</strong><small><?= $personnelReady?number_format(count($personnelRecords)).' personnel records':'Add personnel directly' ?></small></div></a></div></section>
 
     <section class="panel">
-      <div class="panel-head"><div><h2>Quick actions</h2><p class="subtitle">Choose a task to maintain your records directly.</p></div></div>
-      <div class="quality-grid">
-        <a class="quality-card" href="school-portal.php?view=packages&amp;section=manage"><span class="quality-icon material-symbols-rounded" aria-hidden="true">add_box</span><div><span>Add / update package</span><strong>Package</strong><small>Record received DCP, L4T, eLC, Starlink, or other ICT package.</small></div></a>
-        <a class="quality-card" href="school-portal.php?view=assets&amp;section=manage"><span class="quality-icon material-symbols-rounded" aria-hidden="true">devices</span><div><span>Add / edit serialized equipment</span><strong>Assets</strong><small>Add device serials or correct location, user, condition, and other details.</small></div></a>
-        <a class="quality-card" href="school-portal.php?view=personnel"><span class="quality-icon material-symbols-rounded" aria-hidden="true">person_add</span><div><span>Add or update staff</span><strong>Personnel</strong><small>Maintain names, positions, contact details, and employment status.</small></div></a>
-        <a class="quality-card" href="school-portal.php?view=profile"><span class="quality-icon material-symbols-rounded" aria-hidden="true">edit_location_alt</span><div><span>Update school details</span><strong>Profile</strong><small>Correct address, responsible personnel, and coordinates.</small></div></a>
+      <div class="panel-head"><div><h2>What do you want to do?</h2></div></div>
+      <div class="quality-grid task-grid">
+        <a class="quality-card" href="school-portal.php?view=assets&amp;section=manage"><span class="quality-icon material-symbols-rounded" aria-hidden="true">devices</span><div><strong>Add equipment</strong><small>Laptops, printers, TVs and other devices. <?= number_format($assetCount) ?> recorded.</small></div></a>
+        <a class="quality-card" href="school-portal.php?view=assets&amp;section=inventory"><span class="quality-icon material-symbols-rounded" aria-hidden="true">search</span><div><strong>Find or update equipment</strong><small>Change the location, user or condition of an item.</small></div></a>
+        <a class="quality-card" href="school-portal.php?view=packages&amp;section=manage"><span class="quality-icon material-symbols-rounded" aria-hidden="true">add_box</span><div><strong>Add a package</strong><small>DCP, L4T, eLC, Starlink or other packages. <?= number_format(count($receipts)) ?> recorded.</small></div></a>
+        <a class="quality-card" href="school-portal.php?view=personnel"><span class="quality-icon material-symbols-rounded" aria-hidden="true">person_add</span><div><strong>Update personnel</strong><small>Names, positions and contact details. <?= number_format(count($personnelRecords)) ?> recorded.</small></div></a>
+        <a class="quality-card" href="school-portal.php?view=teacher-laptops"><span class="quality-icon material-symbols-rounded" aria-hidden="true">laptop_chromebook</span><div><strong>Update teacher laptops</strong><small><?php if((int)$teacherLaptopSummary['total_teachers']>0): ?><?= number_format((int)$teacherLaptopSummary['teachers_with_laptops']) ?> of <?= number_format((int)$teacherLaptopSummary['total_teachers']) ?> teachers have one. <?= number_format((int)$teacherLaptopSummary['repair_laptops']+(int)$teacherLaptopSummary['unserviceable_laptops']) ?> need attention.<?php else: ?>Who has each laptop, and its condition.<?php endif; ?></small></div></a>
+        <a class="quality-card" href="school-portal.php?view=internet"><span class="quality-icon material-symbols-rounded" aria-hidden="true">wifi</span><div><strong>Update internet</strong><small>Providers, plans and speed.</small></div></a>
       </div>
-      <?php if (false): ?>
-      <div class="quality-grid">
-        <a class="quality-card" href="school-portal.php?view=packages#school-data-requests"><span class="quality-icon material-symbols-rounded" aria-hidden="true">add_box</span><div><span>Add / update package</span><strong>Package</strong><small>Record received DCP, L4T, eLC, Starlink, or other ICT package.</small></div></a>
-        <a class="quality-card" href="#asset-request"><span class="quality-icon material-symbols-rounded" aria-hidden="true">devices</span><div><span>Add / edit serialized equipment</span><strong>Assets</strong><small>Add device serials or correct location, user, condition, and other details.</small></div></a>
-        <a class="quality-card" href="#profile-connectivity"><span class="quality-icon material-symbols-rounded" aria-hidden="true">edit_location_alt</span><div><span>Update school details</span><strong>Profile</strong><small>Correct address, personnel, coordinates, and internet information.</small></div></a>
-      </div>
-      <?php endif; ?>
     </section>
 
     <?php endif; ?>
     <?php if ($schoolPortalView === 'personnel'): ?>
-      <section class="cards">
+      <section class="cards module-summary-cards">
         <div class="card"><span>Total Records</span><strong><?= number_format(count($personnelRecords)) ?></strong><small>all personnel records for your school</small></div>
         <div class="card"><span>Active Personnel</span><strong><?= number_format($personnelActiveCount) ?></strong><small><?= number_format(count($personnelRecords)-$personnelActiveCount) ?> inactive</small></div>
         <div class="card"><span>Teaching</span><strong><?= number_format($personnelTeachingCount) ?></strong><small>active teaching personnel</small></div>
@@ -843,12 +851,12 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
       <section class="panel" id="school-personnel">
         <div class="panel-head">
           <div><h2>School personnel</h2><p class="subtitle"><?= $personnelSearch!==''?number_format(count($personnelRows)).' matching of '.number_format(count($personnelRecords)):number_format(count($personnelRecords)) ?> personnel record<?= count($personnelRecords)===1?'':'s' ?>.</p></div>
-          <form method="get" action="school-portal.php#school-personnel" style="display:flex;gap:8px;align-items:center"><input type="hidden" name="view" value="personnel"><input name="personnel_q" value="<?= e($personnelSearch) ?>" placeholder="Search name, ID, position, or email" aria-label="Search school personnel"><button class="btn secondary" type="submit">Search</button><?php if($personnelSearch!==''): ?><a class="btn secondary" href="school-portal.php?view=personnel#school-personnel">Clear</a><?php endif; ?></form>
+          <form method="get" action="school-portal.php#school-personnel" class="personnel-search"><input type="hidden" name="view" value="personnel"><input name="personnel_q" value="<?= e($personnelSearch) ?>" placeholder="Search name, ID, position, or email" aria-label="Search school personnel"><button class="btn secondary" type="submit">Search</button><?php if($personnelSearch!==''): ?><a class="btn secondary" href="school-portal.php?view=personnel#school-personnel">Clear</a><?php endif; ?></form>
         </div>
-        <form method="post" class="panel" style="margin-bottom:18px" onsubmit="return confirm('Save this personnel record?');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="save_school_personnel"><input type="hidden" name="personnel_id" value="<?= $editPersonnel?(int)$editPersonnel['id']:0 ?>"><h3><?= $editPersonnel?'Edit Personnel':'Add Personnel' ?></h3><div class="form-grid" style="margin-top:12px"><div><label>Full name *</label><input required name="full_name" value="<?= e($editPersonnel['full_name']??'') ?>"></div><div><label>Employee ID</label><input name="employee_id" value="<?= e($editPersonnel['employee_id']??'') ?>"></div><div><label>Position</label><input name="position" value="<?= e($editPersonnel['position']??'') ?>"></div><div><label>DepEd email</label><input type="email" name="deped_email" value="<?= e($editPersonnel['deped_email']??'') ?>"></div><div><label>Personal email</label><input type="email" name="personal_email" value="<?= e($editPersonnel['personal_email']??'') ?>"></div><div><label>Mobile</label><input name="mobile_1" value="<?= e($editPersonnel['mobile_1']??'') ?>"></div><div><label>Date hired</label><input type="date" name="date_hired" value="<?= e($editPersonnel['date_hired']??'') ?>"></div><div><label>Fund source</label><input name="fund_source" value="<?= e($editPersonnel['fund_source']??'') ?>"></div><div><label><input type="checkbox" name="is_oic" <?= !empty($editPersonnel['is_oic'])?'checked':'' ?>> OIC</label><input name="oic_office" value="<?= e($editPersonnel['oic_office']??'') ?>" placeholder="OIC office"></div><?php if($editPersonnel): personnelTransferControl($pdo); endif; ?><div><label><input type="checkbox" name="inactive" <?= !empty($editPersonnel['inactive'])?'checked':'' ?>> Inactive</label></div></div><div class="actions" style="margin-top:14px"><button class="btn" type="submit"><?= $editPersonnel?'Save Changes':'Add Personnel' ?></button><?php if($editPersonnel): ?><a class="btn secondary" href="school-portal.php?view=personnel">Cancel Edit</a><?php endif; ?></div></form>
-        <div class="table-wrap"><table><thead><tr><th>Personnel / Employee ID</th><th>Category / Position</th><th>Contact</th><th>Date Hired</th><th>Fund Source</th><th>Status</th><th>Action</th></tr></thead><tbody>
-          <?php foreach($personnelRows as $person): $personCategory=schoolPersonnelCategory((string)($person['position']??'')); $personCategoryClass=$personCategory==='Non-Teaching'?'pending':($personCategory==='Unclassified'?'issue':''); ?><tr><td><strong><?= e($person['full_name']) ?></strong><div class="muted">Employee ID: <?= e($person['employee_id']?:'Not recorded') ?></div></td><td><span class="badge <?= $personCategoryClass ?>"><?= e($personCategory) ?></span><div class="muted"><?= e($person['position']?:'Position not recorded') ?></div><?php if($person['is_oic']): ?><div><span class="badge pending">OIC</span> <span class="muted"><?= e($person['oic_office']??'') ?></span></div><?php endif; ?></td><td><?= e($person['deped_email']?:($person['personal_email']?:'Not recorded')) ?><div class="muted"><?= e($person['mobile_1']?:'') ?></div></td><td><?= e($person['date_hired']?:'Not recorded') ?></td><td><?= e($person['fund_source']?:'Not recorded') ?></td><td><span class="badge <?= $person['inactive']?'issue':'' ?>"><?= $person['inactive']?'Inactive':'Active' ?></span></td><td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=personnel&amp;edit_personnel=<?= (int)$person['id'] ?>#school-personnel">Edit</a><form method="post" onsubmit="return confirm('Delete this personnel record? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_personnel"><input type="hidden" name="personnel_id" value="<?= (int)$person['id'] ?>"><button class="btn secondary small" type="submit">Delete</button></form></div></td></tr><?php endforeach; ?>
-          <?php if(!$personnelRows): ?><tr><td colspan="7" class="empty"><?= $personnelSearch!==''?'No personnel matched your search.':'No personnel records uploaded for this school yet.' ?></td></tr><?php endif; ?>
+        <form method="post" class="panel" style="margin-bottom:18px"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="save_school_personnel"><input type="hidden" name="personnel_id" value="<?= $editPersonnel?(int)$editPersonnel['id']:0 ?>"><h3><?= $editPersonnel?'Edit Personnel':'Add Personnel' ?></h3><div class="form-grid" style="margin-top:12px"><div><label>Full name *</label><input required name="full_name" value="<?= e($editPersonnel['full_name']??'') ?>"></div><div><label>Employee ID</label><input name="employee_id" value="<?= e($editPersonnel['employee_id']??'') ?>"></div><div><label>Position</label><input name="position" value="<?= e($editPersonnel['position']??'') ?>"></div><div><label>DepEd email</label><input type="email" name="deped_email" value="<?= e($editPersonnel['deped_email']??'') ?>"></div><div><label>Personal email</label><input type="email" name="personal_email" value="<?= e($editPersonnel['personal_email']??'') ?>"></div><div><label>Mobile</label><input name="mobile_1" value="<?= e($editPersonnel['mobile_1']??'') ?>"></div><div><label>Date hired</label><input type="date" name="date_hired" value="<?= e($editPersonnel['date_hired']??'') ?>"></div><div><label>Fund source</label><input name="fund_source" value="<?= e($editPersonnel['fund_source']??'') ?>"></div><div><label><input type="checkbox" name="is_oic" <?= !empty($editPersonnel['is_oic'])?'checked':'' ?>> OIC</label><input name="oic_office" value="<?= e($editPersonnel['oic_office']??'') ?>" placeholder="OIC office"></div><?php if($editPersonnel): personnelTransferControl($pdo); endif; ?><div><label><input type="checkbox" name="inactive" <?= !empty($editPersonnel['inactive'])?'checked':'' ?>> Inactive</label></div></div><div class="actions" style="margin-top:14px"><button class="btn" type="submit"><?= $editPersonnel?'Save Changes':'Add Personnel' ?></button><?php if($editPersonnel): ?><a class="btn secondary" href="school-portal.php?view=personnel">Cancel Edit</a><?php endif; ?></div></form>
+        <div class="table-wrap card-list actions-below"><table><thead><tr><th>Personnel / Employee ID</th><th>Category / Position</th><th>Contact</th><th>Date Hired</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          <?php foreach($personnelRows as $person): $personCategory=schoolPersonnelCategory((string)($person['position']??'')); $personCategoryClass=$personCategory==='Non-Teaching'?'pending':($personCategory==='Unclassified'?'issue':''); ?><tr><td><strong><?= e(personnelListName($person)) ?></strong><div class="muted">Employee ID: <?= e($person['employee_id']?:'Not recorded') ?></div></td><td data-label="Position"><span class="badge <?= $personCategoryClass ?>"><?= e($personCategory) ?></span><div class="muted"><?= e($person['position']?:'Position not recorded') ?></div><?php if($person['is_oic']): ?><div><span class="badge pending">OIC</span> <span class="muted"><?= e($person['oic_office']??'') ?></span></div><?php endif; ?></td><td data-label="Contact"><?= e($person['deped_email']?:($person['personal_email']?:'Not recorded')) ?><div class="muted"><?= e($person['mobile_1']?:'') ?></div></td><td data-label="Date hired"><?= e($person['date_hired']?:'Not recorded') ?><?php if(trim((string)$person['fund_source'])!==''): ?><div class="muted">Fund: <?= e($person['fund_source']) ?></div><?php endif; ?></td><td data-label="Status"><span class="badge <?= $person['inactive']?'issue':'' ?>"><?= $person['inactive']?'Inactive':'Active' ?></span></td><td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=personnel&amp;edit_personnel=<?= (int)$person['id'] ?>#school-personnel">Edit</a><form method="post" onsubmit="return confirm('Delete this personnel record? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_personnel"><input type="hidden" name="personnel_id" value="<?= (int)$person['id'] ?>"><button class="btn danger small" type="submit">Delete</button></form></div></td></tr><?php endforeach; ?>
+          <?php if(!$personnelRows): ?><tr><td colspan="6" class="empty"><?= $personnelSearch!==''?'No personnel matched your search.':'No personnel records uploaded for this school yet.' ?></td></tr><?php endif; ?>
         </tbody></table></div>
       </section>
     <?php endif; ?>
@@ -960,51 +968,22 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <?php if ($schoolPortalView === 'dashboard'): ?>
     <div class="grid-2">
       <section class="panel">
-        <div class="panel-head"><div><h2>Recent packages</h2><p class="subtitle">Latest recorded package entries for your school.</p></div><a class="btn secondary small" href="school-portal.php?view=packages&amp;section=history">View all</a></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Year</th><th>Package</th><th>Qty</th><th>Status</th></tr></thead>
-            <tbody>
-            <?php foreach ($recentReceipts as $receipt): ?>
-              <tr><td><?= e((string)$receipt['program_year']) ?></td><td class="school-name"><?= e($receipt['package_type']) ?></td><td><?= number_format((int)$receipt['quantity']) ?></td><td><span class="badge"><?= e($receipt['status']) ?></span></td></tr>
-            <?php endforeach; ?>
-            <?php if (!$recentReceipts): ?><tr><td colspan="4" class="empty">No package records yet.</td></tr><?php endif; ?>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head"><div><h2>Internet providers</h2><p class="subtitle">All connectivity subscriptions registered for your school.</p></div><a class="btn secondary small" href="school-portal.php?view=internet">Manage</a></div>
-        <?php foreach(array_slice($connections,0,5) as $connection): ?><div class="statline"><span><strong><?= e($connection['provider_name']) ?></strong><small><?= e($connection['connection_type']?:'Type not recorded') ?> · <?= e($connection['plan_description']?:'Plan not recorded') ?></small></span><span class="badge <?= ($connection['connection_status']??'Active')==='Active'?'':'pending' ?>"><?= e($connection['connection_status']??'Active') ?></span></div><?php endforeach; ?>
-        <?php if(!$connections): ?><div class="empty">No ISP connections recorded yet.</div><?php endif; ?>
-        <div class="summary-strip"><span class="summary-chip"><strong><?= number_format(count($connections)) ?></strong> total connections</span><span class="summary-chip"><strong><?= number_format(count(array_filter($connections,static fn($row)=>(string)($row['connection_status']??'Active')==='Active'))) ?></strong> active</span></div>
-      </section>
-    </div>
-
-    <section class="panel dashboard-laptop-summary">
-      <div class="panel-head"><div><h2>Teacher laptop coverage</h2><p class="subtitle">Current teacher-to-laptop accountability for this school.</p></div><a class="btn secondary small" href="school-portal.php?view=teacher-laptops">Manage laptops</a></div>
-      <div class="summary-strip"><span class="summary-chip"><strong><?= number_format((int)$teacherLaptopSummary['total_teachers']) ?></strong> teachers</span><span class="summary-chip"><strong><?= number_format((int)$teacherLaptopSummary['teachers_with_laptops']) ?></strong> with laptops</span><span class="summary-chip"><strong><?= number_format((int)$teacherLaptopSummary['teachers_without_laptops']) ?></strong> without laptops</span><span class="summary-chip"><strong><?= number_format((int)$teacherLaptopSummary['repair_laptops']+(int)$teacherLaptopSummary['unserviceable_laptops']) ?></strong> need attention</span></div>
-    </section>
-
-    <div class="grid-2">
-      <section class="panel">
-        <div class="panel-head"><div><h2>Recent assets</h2><p class="subtitle">Newest serialized equipment records.</p></div><a class="btn secondary small" href="school-portal.php?view=assets&amp;section=inventory">View all</a></div>
+        <div class="panel-head"><div><h2>Recent equipment</h2><p class="subtitle">The last items added or changed.</p></div><a class="btn secondary small" href="school-portal.php?view=assets&amp;section=inventory">View all</a></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Item</th><th>Serial</th><th>Condition</th></tr></thead>
             <tbody>
             <?php foreach ($recentAssets as $asset): ?>
-              <tr><td class="school-name"><?= e($asset['item_type']) ?><div class="muted"><?= e($asset['package_type']) ?> - <?= e((string)$asset['program_year']) ?></div></td><td><?= e($asset['serial_no'] ?: 'No serial no.') ?></td><td><span class="badge"><?= e($asset['condition_status']) ?></span></td></tr>
+              <tr><td><strong><?= e($asset['item_type']) ?></strong><div class="muted"><?= e($asset['package_type']) ?> - <?= e((string)$asset['program_year']) ?></div></td><td><?= e($asset['serial_no'] ?: 'No serial no.') ?></td><td><span class="badge"><?= e($asset['condition_status']) ?></span></td></tr>
             <?php endforeach; ?>
-            <?php if (!$recentAssets): ?><tr><td colspan="3" class="empty">No serialized assets yet.</td></tr><?php endif; ?>
+            <?php if (!$recentAssets): ?><tr><td colspan="3" class="empty">No equipment recorded yet.</td></tr><?php endif; ?>
             </tbody>
           </table>
         </div>
       </section>
 
       <section class="panel">
-        <div class="panel-head"><div><h2>Recent portal updates</h2><p class="subtitle">Latest direct saves made by your school account.</p></div></div>
+        <div class="panel-head"><div><h2>Recent changes</h2><p class="subtitle">Saved from your school account.</p></div></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Ref</th><th>Type</th><th>Saved</th></tr></thead>
@@ -1012,7 +991,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
             <?php foreach ($recentDataRequests as $requestRow): ?>
               <tr><td>#<?= (int)$requestRow['id'] ?></td><td><?= e($requestTypeLabel((string)$requestRow['request_type'])) ?></td><td><?= e(date('M j, Y g:i A', strtotime($requestRow['created_at']))) ?></td></tr>
             <?php endforeach; ?>
-            <?php if (!$recentDataRequests): ?><tr><td colspan="3" class="empty">No school portal activity logged yet.</td></tr><?php endif; ?>
+            <?php if (!$recentDataRequests): ?><tr><td colspan="3" class="empty">No changes saved yet.</td></tr><?php endif; ?>
             </tbody>
           </table>
         </div>
@@ -1022,26 +1001,26 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
 
     <?php if ($schoolPortalView === 'packages'): ?>
     <nav class="tabs portal-section-tabs" aria-label="Package sections">
-      <a class="<?= $schoolPortalSection === 'history' ? 'active' : '' ?>" href="school-portal.php?view=packages&amp;section=history">Package History</a>
-      <a class="<?= $schoolPortalSection === 'manage' ? 'active' : '' ?>" href="school-portal.php?view=packages&amp;section=manage">Add or Update Package</a>
+      <a class="<?= $schoolPortalSection === 'history' ? 'active' : '' ?>" href="school-portal.php?view=packages&amp;section=history">Package list</a>
+      <a class="<?= $schoolPortalSection === 'manage' ? 'active' : '' ?>" href="school-portal.php?view=packages&amp;section=manage"><?= $editReceipt?'Edit package':'Add package' ?></a>
     </nav>
     <?php if ($schoolPortalSection === 'history'): ?>
     <section class="panel">
       <div class="panel-head">
-        <div><h2>Package history</h2><p class="subtitle">Review the packages currently recorded for your school.</p></div>
+        <div><h2>Packages received</h2><p class="subtitle"><?= number_format(count($receipts)) ?> package record<?= count($receipts)===1?'':'s' ?> for your school.</p></div>
+        <a class="btn" href="school-portal.php?view=packages&amp;section=manage">Add package</a>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap card-list actions-below">
         <table>
-          <thead><tr><th>Year</th><th>Package</th><th>Qty</th><th>Status</th><th>Functionality</th><th>Remarks</th></tr></thead>
+          <thead><tr><th>Package</th><th>Year</th><th>Quantity</th><th>Status</th><th>Condition</th><th>Remarks</th><th>Action</th></tr></thead>
           <tbody>
           <?php foreach ($receipts as $receipt): ?>
-            <tr><td><?= e((string)$receipt['program_year']) ?></td><td class="school-name"><?= e($receipt['package_type']) ?></td><td><?= number_format((int)$receipt['quantity']) ?></td><td><span class="badge"><?= e($receipt['status']) ?></span></td><td><span class="badge"><?= e($receipt['functionality_status']) ?></span></td><td><?= e($receipt['remarks'] ?: '—') ?></td></tr>
+            <tr><td><strong><?= e($receipt['package_type']) ?></strong></td><td data-label="Year"><?= e((string)$receipt['program_year']) ?></td><td data-label="Quantity"><?= number_format((int)$receipt['quantity']) ?></td><td data-label="Status"><span class="badge"><?= e($receipt['status']) ?></span></td><td data-label="Condition"><span class="badge"><?= e($receipt['functionality_status']) ?></span></td><td data-label="Remarks"><?= e($receipt['remarks'] ?: '—') ?></td><td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=packages&amp;section=manage&amp;edit_receipt=<?= (int)$receipt['id'] ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this package and all assets linked to it? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_package"><input type="hidden" name="package_id" value="<?= (int)$receipt['id'] ?>"><button class="btn danger small" type="submit">Delete</button></form></div></td></tr>
           <?php endforeach; ?>
-          <?php if (!$receipts): ?><tr><td colspan="6" class="empty">No DCP package records are currently linked to this school.</td></tr><?php endif; ?>
+          <?php if (!$receipts): ?><tr><td colspan="7" class="empty">No packages recorded yet. Use Add package to record the first one.</td></tr><?php endif; ?>
           </tbody>
         </table>
       </div>
-      <?php if($receipts): ?><div class="panel" style="margin-top:16px"><h3>Manage package records</h3><?php foreach($receipts as $receipt): ?><div class="statline"><span><?= e($receipt['package_type']) ?> (<?= e((string)$receipt['program_year']) ?>)</span><div class="actions"><a class="btn secondary small" href="school-portal.php?view=packages&amp;section=manage&amp;edit_receipt=<?= (int)$receipt['id'] ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this package and all assets linked to it? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_package"><input type="hidden" name="package_id" value="<?= (int)$receipt['id'] ?>"><button class="btn secondary small" type="submit">Delete</button></form></div></div><?php endforeach; ?></div><?php endif; ?>
     </section>
     <?php endif; ?>
 
@@ -1049,157 +1028,64 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <section class="panel" id="school-data-requests">
       <div class="panel-head">
         <div>
-          <h2>Add or update package</h2>
-          <p class="subtitle">Package changes save immediately. If the same package/year already exists, it will be updated.</p>
+          <h2><?= $editReceipt?'Edit package':'Add a package' ?></h2>
+          <p class="subtitle">Your entries stay in the form until you leave this page.</p>
         </div>
-        <span class="badge">Direct save</span>
+        <div class="actions"><button class="btn" type="button" data-open-crud-modal="school-package-form">Open form</button><a class="btn secondary" href="school-portal.php?view=packages&amp;section=history">Back to list</a></div>
       </div>
       <div class="grid-2">
         <form method="post" id="school-package-form" data-crud-modal-form data-crud-title="<?= $editReceipt?'Edit Package':'Add Package' ?>" data-crud-auto-open="1" class="panel" onsubmit="return confirm('Save this package record now? If the same package/year already exists, it will be updated.');">
           <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>">
           <input type="hidden" name="action" value="submit_school_package_request">
           <input type="hidden" name="target_receipt_id" value="<?= $editReceipt?(int)$editReceipt['id']:0 ?>">
-          <h2>Add or update package</h2>
-          <p class="subtitle">Use this if your school received a package that is missing above, or to correct the same package/year.</p>
+          <p class="subtitle">Fields marked * are required. If the same package and year is already recorded, saving will update it.</p>
           <div class="form-grid" style="margin-top:14px">
-            <div><label>Program year</label><input required name="program_year" inputmode="numeric" value="<?= e((string)($editReceipt['program_year']??date('Y'))) ?>"></div>
+            <div><label>Program year *</label><input required name="program_year" inputmode="numeric" value="<?= e((string)($editReceipt['program_year']??date('Y'))) ?>"></div>
             <div><label>Date received</label><input name="date_received" type="date" value="<?= e($editReceipt['date_received']??'') ?>"></div>
-            <div class="wide"><label>Package type</label><input required name="package_type" value="<?= e($editReceipt['package_type']??'') ?>" placeholder="e.g. DCP Equipment Package, Laptop for Teacher (L4T), Starlink Package"></div>
-            <div><label>Quantity</label><input required name="quantity" inputmode="numeric" value="<?= e((string)($editReceipt['quantity']??1)) ?>"></div>
+            <div class="wide"><label>Package type *</label><input required name="package_type" value="<?= e($editReceipt['package_type']??'') ?>" placeholder="e.g. DCP Equipment Package, Laptop for Teacher (L4T), Starlink Package"></div>
+            <div><label>Quantity *</label><input required name="quantity" inputmode="numeric" value="<?= e((string)($editReceipt['quantity']??1)) ?>"></div>
             <div><label>Funding source</label><input name="funding_source" value="<?= e($editReceipt['funding_source']??'School Portal Upload') ?>"></div>
             <div><label>Status</label><select name="status"><?php foreach(['Received','For Validation','Pending Documentation'] as $option): ?><option <?= ($editReceipt['status']??'Received')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
-            <div><label>Functionality</label><select name="functionality_status"><?php foreach(['Not Yet Inspected','Functional','For Repair','Partially Functional','Unserviceable'] as $option): ?><option <?= ($editReceipt['functionality_status']??'Not Yet Inspected')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
+            <div><label>Condition</label><select name="functionality_status"><?php foreach(['Not Yet Inspected','Functional','For Repair','Partially Functional','Unserviceable'] as $option): ?><option <?= ($editReceipt['functionality_status']??'Not Yet Inspected')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
             <div class="wide"><label>Remarks</label><textarea name="remarks" rows="3" placeholder="Short description, delivery note, or other details"><?= e($editReceipt['remarks']??'') ?></textarea></div>
             <div class="wide"><label>School note</label><textarea name="school_note" rows="3" placeholder="Optional explanation for this package update"></textarea></div>
           </div>
-          <div class="actions" style="margin-top:16px"><button class="btn" type="submit"><?= $editReceipt?'Save Package Changes':'Save Package Now' ?></button><?php if($editReceipt): ?><a class="btn secondary" href="school-portal.php?view=packages&amp;section=manage">Cancel Edit</a><?php endif; ?></div>
+          <div class="actions" style="margin-top:16px"><button class="btn" type="submit"><?= $editReceipt?'Save changes':'Save package' ?></button><?php if($editReceipt): ?><a class="btn secondary" href="school-portal.php?view=packages&amp;section=manage">Cancel Edit</a><?php endif; ?></div>
         </form>
       </div>
-      <?php if (false): ?>
-
-        <form method="post" class="panel" id="asset-request" onsubmit="return confirm('<?= $editAsset ? 'Warning: this will immediately update the selected asset record. Continue?' : 'Save this new asset record now?' ?>');">
-          <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>">
-          <input type="hidden" name="action" value="submit_school_asset_request">
-          <input type="hidden" name="asset_request_mode" value="<?= $editAsset ? 'update' : 'add' ?>">
-          <input type="hidden" name="target_asset_id" value="<?= $editAsset ? (int)$editAsset['id'] : 0 ?>">
-          <h2><?= $editAsset ? 'Edit asset' : 'Add asset under a package' ?></h2>
-          <p class="subtitle"><?= $editAsset ? 'Warning: saving will immediately update this asset record.' : 'Use this to add serialized items under one package record.' ?></p>
-          <?php if ($editAsset): ?>
-            <div class="flash">You are editing asset #<?= (int)$editAsset['id'] ?>. Review carefully before saving. <a href="school-portal.php#asset-request">Cancel edit</a></div>
-          <?php endif; ?>
-          <div class="form-grid" style="margin-top:14px">
-            <div class="wide"><label>Package record</label><select required name="receipt_id" <?= !$receipts ? 'disabled' : '' ?>>
-              <option value="">Choose package</option>
-              <?php foreach ($receipts as $receipt): ?>
-                <option value="<?= (int)$receipt['id'] ?>" <?= (int)($editAsset['receipt_id'] ?? 0) === (int)$receipt['id'] ? 'selected' : '' ?>><?= e($receipt['package_type']) ?> - <?= e((string)$receipt['program_year']) ?></option>
-              <?php endforeach; ?>
-            </select></div>
-            <div><label>Item type *</label><input required name="item_type" value="<?= e($assetValue('item_type')) ?>" placeholder="Laptop, Printer, Smart TV"></div>
-            <div><label>Property no.</label><input name="property_no" value="<?= e($assetValue('property_no')) ?>" placeholder="<?= $editAsset ? '' : 'Auto-generated if blank' ?>"></div>
-            <div><label>Serial no. / Barcode</label><input name="serial_no" value="<?= e($assetValue('serial_no')) ?>" placeholder="Scan or type serial number"></div>
-            <div><label>Brand</label><input name="brand" value="<?= e($assetValue('brand')) ?>"></div>
-            <div><label>Model</label><input name="model" value="<?= e($assetValue('model')) ?>"></div>
-            <div><label>Acquisition cost</label><input name="acquisition_cost" value="<?= e($assetValue('acquisition_cost')) ?>" inputmode="decimal"></div>
-            <div><label>Received date</label><input name="received_date" type="date" value="<?= e($assetValue('received_date')) ?>"></div>
-            <div><label>Warranty end</label><input name="warranty_end" type="date" value="<?= e($assetValue('warranty_end')) ?>"></div>
-            <div><label>Current location</label><input name="current_location" value="<?= e($assetValue('current_location')) ?>"></div>
-            <div><label>Accountable person / officer</label><input name="accountable_officer" value="<?= e($assetValue('accountable_officer')) ?>"></div>
-            <div><label>End user</label><input name="end_user" value="<?= e($assetValue('end_user')) ?>"></div>
-            <div><label>Supplier</label><input name="supplier" value="<?= e($assetValue('supplier')) ?>"></div>
-            <div><label>Condition</label><select name="condition_status"><?php foreach (['Not Yet Inspected','Functional','Serviceable','For Repair','Partially Functional','Unserviceable','For Replacement'] as $condition): ?><option <?= $assetValue('condition_status', 'Not Yet Inspected') === $condition ? 'selected' : '' ?>><?= e($condition) ?></option><?php endforeach; ?></select></div>
-            <div><label>Disposition</label><input name="disposition_status" value="<?= e($assetValue('disposition_status')) ?>" placeholder="Normal, damaged, transferred, etc."></div>
-            <div class="wide"><label>Specifications</label><textarea name="specifications" rows="3"><?= e($assetValue('specifications')) ?></textarea></div>
-            <div class="wide"><label>Remarks</label><textarea name="asset_remarks" rows="3"><?= e($assetValue('remarks')) ?></textarea></div>
-            <div class="wide"><label>School note</label><textarea name="school_note" rows="3" placeholder="Optional explanation for this asset update"></textarea></div>
-          </div>
-          <div class="actions" style="margin-top:16px"><button class="btn" type="submit" <?= !$receipts ? 'disabled' : '' ?>><?= $editAsset ? 'Save Asset Edit Now' : 'Save New Asset Now' ?></button></div>
-        </form>
-      </div>
-
-      <div class="panel" style="margin-top:20px">
-        <div class="panel-head">
-          <div><h2>Serialized assets</h2><p class="subtitle">Click Edit to correct an asset. Edits save immediately after warning confirmation.</p></div>
-          <span class="summary-chip"><strong><?= number_format(count($assets)) ?></strong> shown</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Asset / Package</th><th>Property / Serial</th><th>Brand / Model</th><th>Location</th><th>Accountable Person</th><th>End User</th><th>Condition</th><th>Action</th></tr></thead>
-            <tbody>
-            <?php foreach ($assets as $asset): ?>
-              <tr>
-                <td><strong><?= e($asset['item_type']) ?></strong><div class="muted"><?= e($asset['package_type']) ?> - <?= e((string)$asset['program_year']) ?></div></td>
-                <td><?= e($asset['property_no'] ?: 'No property no.') ?><div class="muted"><?= e($asset['serial_no'] ?: 'No serial no.') ?></div></td>
-                <td><?= e($asset['brand'] ?: '-') ?><div class="muted"><?= e($asset['model'] ?: '-') ?></div></td>
-                <td><?= e($asset['current_location'] ?: 'Not recorded') ?></td>
-                <td><strong><?= e($asset['accountable_officer'] ?: 'Not recorded') ?></strong></td>
-                <td><?= e($asset['end_user'] ?: 'Not recorded') ?></td>
-                <td><span class="badge"><?= e($asset['condition_status']) ?></span><div class="muted"><?= e($asset['disposition_status'] ?: '') ?></div></td>
-                <td><a class="btn secondary small" href="school-portal.php?edit_asset=<?= (int)$asset['id'] ?>#asset-request">Edit</a></td>
-              </tr>
-            <?php endforeach; ?>
-            <?php if (!$assets): ?><tr><td colspan="8" class="empty">No serialized assets are currently recorded for this school.</td></tr><?php endif; ?>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel" style="margin-top:20px">
-        <div class="panel-head"><div><h2>Recent direct updates</h2><p class="subtitle">Latest package and asset updates saved through this school portal.</p></div></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Reference</th><th>Type</th><th>Status</th><th>Saved</th><th>Note</th></tr></thead>
-            <tbody>
-            <?php foreach ($dataRequests as $requestRow): ?>
-              <tr>
-                <td>#<?= (int)$requestRow['id'] ?></td>
-                <td><?= e($requestTypeLabel((string)$requestRow['request_type'])) ?></td>
-                <td><span class="badge <?= (string)$requestRow['status'] === 'Pending Review' ? 'pending' : '' ?>"><?= e($requestRow['status']) ?></span></td>
-                <td><?= e(date('M j, Y g:i A', strtotime($requestRow['created_at']))) ?></td>
-                <td><?= e($requestRow['admin_note'] ?: '-') ?></td>
-              </tr>
-            <?php endforeach; ?>
-            <?php if (!$dataRequests): ?><tr><td colspan="5" class="empty">No package or asset activity logged yet.</td></tr><?php endif; ?>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <?php endif; ?>
     </section>
     <?php endif; ?>
     <?php endif; ?>
 
     <?php if ($schoolPortalView === 'assets'): ?>
     <nav class="tabs portal-section-tabs" aria-label="Asset sections">
-      <a class="<?= $schoolPortalSection === 'inventory' ? 'active' : '' ?>" href="school-portal.php?view=assets&amp;section=inventory">Asset Inventory</a>
-      <a class="<?= $schoolPortalSection === 'manage' ? 'active' : '' ?>" href="school-portal.php?view=assets&amp;section=manage"><?= $editAsset ? 'Edit Asset' : 'Add Asset' ?></a>
+      <a class="<?= $schoolPortalSection === 'inventory' ? 'active' : '' ?>" href="school-portal.php?view=assets&amp;section=inventory">Equipment list</a>
+      <a class="<?= $schoolPortalSection === 'manage' ? 'active' : '' ?>" href="school-portal.php?view=assets&amp;section=manage"><?= $editAsset ? 'Edit equipment' : 'Add equipment' ?></a>
     </nav>
     <?php if ($schoolPortalSection === 'manage'): ?>
     <section class="panel" id="asset-request">
       <div class="panel-head">
         <div>
-          <h2>Assets and serialized equipment</h2>
-          <p class="subtitle">Add new devices or edit existing assets. Changes save immediately after the warning confirmation.</p>
+          <h2><?= $editAsset ? 'Edit equipment' : 'Add equipment' ?></h2>
+          <p class="subtitle"><?= $receipts ? 'Your entries stay in the form until you leave this page.' : 'Equipment is recorded under the package it came with. Add the package first, then come back here.' ?></p>
         </div>
-        <span class="badge">Direct save</span>
+        <div class="actions"><?php if ($receipts): ?><button class="btn" type="button" data-open-crud-modal="school-asset-form">Open form</button><?php else: ?><a class="btn" href="school-portal.php?view=packages&amp;section=manage">Add a package first</a><?php endif; ?><a class="btn secondary" href="school-portal.php?view=assets&amp;section=inventory">Back to list</a></div>
       </div>
-      <form method="post" id="school-asset-form" data-crud-modal-form data-crud-title="<?= $editAsset?'Edit Asset':'Add Assets' ?>" data-crud-auto-open="1" class="panel" onsubmit="return confirm('<?= $editAsset ? 'Warning: this will immediately update the selected asset record. Continue?' : 'Save the asset record or records now?' ?>');">
+      <form method="post" id="school-asset-form" data-crud-modal-form data-crud-title="<?= $editAsset?'Edit equipment':'Add equipment' ?>" data-crud-auto-open="<?= $receipts?'1':'0' ?>" class="panel">
         <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>">
         <input type="hidden" name="action" value="submit_school_asset_request">
         <input type="hidden" name="asset_request_mode" value="<?= $editAsset ? 'update' : 'add' ?>">
         <input type="hidden" name="asset_entry_mode" value="single" data-asset-entry-mode-value>
         <input type="hidden" name="target_asset_id" value="<?= $editAsset ? (int)$editAsset['id'] : 0 ?>">
-        <h2><?= $editAsset ? 'Edit asset' : 'Add asset under a package' ?></h2>
-        <p class="subtitle"><?= $editAsset ? 'Warning: saving will immediately update this asset record.' : 'Choose one item or bulk serial entry. Shared package, model, and equipment details only need to be entered once.' ?></p>
-        <?php if ($editAsset): ?>
-          <div class="flash">You are editing asset #<?= (int)$editAsset['id'] ?>. Review carefully before saving. <a href="school-portal.php?view=assets&amp;section=inventory">Cancel edit</a></div>
-        <?php else: ?>
+        <p class="subtitle">Fields marked * are required. You can fill in the rest later.</p>
+        <?php if (!$editAsset): ?>
           <div class="asset-mode-switch" data-school-asset-modes style="margin-top:16px">
-            <button class="asset-mode active" type="button" data-entry-mode="single"><strong>Individual Item</strong><span>Enter one property and serial number</span></button>
-            <button class="asset-mode" type="button" data-entry-mode="bulk"><strong>Bulk Serial Entry</strong><span>Same package and model, multiple serials</span></button>
+            <button class="asset-mode active" type="button" data-entry-mode="single"><strong>One item</strong><span>Enter its own serial number</span></button>
+            <button class="asset-mode" type="button" data-entry-mode="bulk"><strong>Many of the same item</strong><span>Same model, scan or paste all serial numbers</span></button>
           </div>
         <?php endif; ?>
         <div class="form-grid" style="margin-top:14px">
-          <div class="wide"><label>Package record</label><select required name="receipt_id" <?= !$receipts ? 'disabled' : '' ?>>
+          <div class="wide"><label>Package it came with *</label><select required name="receipt_id" <?= !$receipts ? 'disabled' : '' ?>>
             <option value="">Choose package</option>
             <?php foreach ($receipts as $receipt): ?>
               <option value="<?= (int)$receipt['id'] ?>" <?= (int)($editAsset['receipt_id'] ?? 0) === (int)$receipt['id'] ? 'selected' : '' ?>><?= e($receipt['package_type']) ?> - <?= e((string)$receipt['program_year']) ?></option>
@@ -1209,19 +1095,21 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
           <div data-single-asset-field><label>Property no.</label><input name="property_no" value="<?= e($assetValue('property_no')) ?>" placeholder="<?= $editAsset ? '' : 'Auto-generated if blank' ?>"></div>
           <div data-single-asset-field><label>Serial no. / Barcode</label><input name="serial_no" value="<?= e($assetValue('serial_no')) ?>" placeholder="Scan or type serial number"></div>
           <div><label>Brand</label><input name="brand" value="<?= e($assetValue('brand')) ?>"></div>
-          <div><label>Model <span data-bulk-required-mark hidden>*</span></label><input name="model" value="<?= e($assetValue('model')) ?>" placeholder="Required for bulk entry"></div>
-          <div><label>Acquisition cost</label><input name="acquisition_cost" value="<?= e($assetValue('acquisition_cost')) ?>" inputmode="decimal"></div>
-          <div><label>Received date</label><input name="received_date" type="date" value="<?= e($assetValue('received_date')) ?>"></div>
-          <div><label>Warranty end</label><input name="warranty_end" type="date" value="<?= e($assetValue('warranty_end')) ?>"></div>
+          <div><label>Model <span data-bulk-required-mark hidden>*</span></label><input name="model" value="<?= e($assetValue('model')) ?>" ></div>
           <div><label>Current location</label><input name="current_location" value="<?= e($assetValue('current_location')) ?>"></div>
           <div><label>Accountable person / officer</label><input name="accountable_officer" value="<?= e($assetValue('accountable_officer')) ?>"></div>
           <div><label>End user</label><input name="end_user" value="<?= e($assetValue('end_user')) ?>"></div>
-          <div><label>Supplier</label><input name="supplier" value="<?= e($assetValue('supplier')) ?>"></div>
           <div><label>Condition</label><select name="condition_status"><?php foreach (['Not Yet Inspected','Functional','Serviceable','For Repair','Partially Functional','Unserviceable','For Replacement'] as $condition): ?><option <?= $assetValue('condition_status', 'Not Yet Inspected') === $condition ? 'selected' : '' ?>><?= e($condition) ?></option><?php endforeach; ?></select></div>
-          <div><label>Disposition</label><input name="disposition_status" value="<?= e($assetValue('disposition_status')) ?>" placeholder="Normal, damaged, transferred, etc."></div>
-          <div class="wide"><label>Specifications</label><textarea name="specifications" rows="3"><?= e($assetValue('specifications')) ?></textarea></div>
-          <div class="wide"><label>Remarks</label><textarea name="asset_remarks" rows="3"><?= e($assetValue('remarks')) ?></textarea></div>
-          <div class="wide"><label>School note</label><textarea name="school_note" rows="3" placeholder="Optional explanation for this asset update"></textarea></div>
+          <details class="wide more-fields"<?= $editAsset ? ' open' : '' ?>><summary>More details (optional)</summary><div class="form-grid">
+            <div><label>Acquisition cost</label><input name="acquisition_cost" value="<?= e($assetValue('acquisition_cost')) ?>" inputmode="decimal"></div>
+            <div><label>Received date</label><input name="received_date" type="date" value="<?= e($assetValue('received_date')) ?>"></div>
+            <div><label>Warranty end</label><input name="warranty_end" type="date" value="<?= e($assetValue('warranty_end')) ?>"></div>
+            <div><label>Supplier</label><input name="supplier" value="<?= e($assetValue('supplier')) ?>"></div>
+            <div><label>Disposition</label><input name="disposition_status" value="<?= e($assetValue('disposition_status')) ?>" placeholder="Normal, damaged, transferred, etc."></div>
+            <div class="wide"><label>Specifications</label><textarea name="specifications" rows="2"><?= e($assetValue('specifications')) ?></textarea></div>
+            <div class="wide"><label>Remarks</label><textarea name="asset_remarks" rows="2"><?= e($assetValue('remarks')) ?></textarea></div>
+            <div class="wide"><label>School note</label><textarea name="school_note" rows="2" placeholder="Optional explanation for this asset update"></textarea></div>
+          </div></details>
         </div>
         <?php if (!$editAsset): ?>
         <div class="scan-workspace" data-bulk-serial-workspace hidden>
@@ -1231,7 +1119,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
           <textarea class="scan-serial-storage" name="serial_numbers" data-school-serial-storage aria-label="Serial numbers to add"></textarea>
         </div>
         <?php endif; ?>
-        <div class="actions" style="margin-top:16px"><button class="btn" type="submit" data-school-asset-submit <?= !$receipts ? 'disabled' : '' ?>><?= $editAsset ? 'Save Asset Edit Now' : 'Save New Asset Now' ?></button><?php if (!$editAsset): ?><button class="btn secondary" type="button" data-clear-school-serials hidden>Clear serials</button><?php endif; ?></div>
+        <div class="actions" style="margin-top:16px"><button class="btn" type="submit" data-school-asset-submit <?= !$receipts ? 'disabled' : '' ?>><?= $editAsset ? 'Save changes' : 'Save equipment' ?></button><?php if (!$editAsset): ?><button class="btn secondary" type="button" data-clear-school-serials hidden>Clear serials</button><?php endif; ?></div>
       </form>
     </section>
     <?php endif; ?>
@@ -1239,27 +1127,26 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <?php if ($schoolPortalSection === 'inventory'): ?>
     <section class="panel">
       <div class="panel-head">
-        <div><h2>Serialized assets</h2><p class="subtitle">Click Edit to correct an asset. Edits save immediately after warning confirmation.</p></div>
-        <span class="summary-chip"><strong><?= number_format(count($assets)) ?></strong> shown</span>
+        <div><h2>School equipment</h2><p class="subtitle"><?php if ($assetSearch !== ''): ?><?= number_format($assetMatchCount) ?> of <?= number_format($assetCount) ?> items match “<?= e($assetSearch) ?>”.<?php else: ?><?= number_format($assetCount) ?> item<?= $assetCount===1?'':'s' ?> recorded.<?php endif; ?><?php if ($assetMatchCount > count($assets)): ?> Showing the latest <?= number_format(count($assets)) ?>. Search to find older items.<?php endif; ?></p></div>
+        <div class="actions"><form method="get" action="school-portal.php" class="personnel-search"><input type="hidden" name="view" value="assets"><input type="hidden" name="section" value="inventory"><input type="search" name="asset_q" value="<?= e($assetSearch) ?>" placeholder="Serial no., item, model, or person" aria-label="Search equipment"><button class="btn secondary" type="submit">Search</button><?php if ($assetSearch !== ''): ?><a class="btn secondary" href="school-portal.php?view=assets&amp;section=inventory">Clear</a><?php endif; ?></form><a class="btn" href="school-portal.php?view=assets&amp;section=manage">Add equipment</a></div>
       </div>
       <form method="post" id="school-asset-bulk-form" class="panel" style="display:none" onsubmit="return confirm('Apply checked fields to the selected assets in your school?');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="bulk_update_school_assets"><div class="panel-head"><div><h3 id="bulk-school-assets">Bulk edit</h3><p class="subtitle"><strong data-bulk-count>0</strong> assets selected</p></div><div class="actions"><button type="button" class="btn secondary small" data-select-all-assets>All</button><button type="button" class="btn secondary small" data-select-same-model>Same model</button><button type="button" class="btn secondary small" data-clear-assets>Clear</button></div></div><div class="form-grid"><?php foreach(['brand'=>'Brand','model'=>'Model','specifications'=>'Specifications','acquisition_cost'=>'Cost','warranty_end'=>'Warranty','current_location'=>'Location','accountable_officer'=>'Accountable person','end_user'=>'End user','supplier'=>'Supplier','condition_status'=>'Condition','disposition_status'=>'Disposition','remarks'=>'Remarks'] as $field=>$label): ?><div><label><input type="checkbox" name="apply_fields[]" value="<?= $field ?>"> <?= $label ?></label><?php if($field==='condition_status'): ?><select name="condition_status"><?php foreach(['Not Yet Inspected','Functional','Serviceable','For Repair','Partially Functional','Unserviceable','For Replacement'] as $condition): ?><option><?= e($condition) ?></option><?php endforeach; ?></select><?php else: ?><input name="<?= $field ?>" <?= $field==='warranty_end'?'type="date"':'' ?>><?php endif; ?></div><?php endforeach; ?></div><div class="actions" style="margin-top:12px"><button class="btn">Update selected</button></div></form>
-      <div class="table-wrap">
+      <div class="table-wrap card-list has-select actions-below">
         <table>
-          <thead><tr><th>Select</th><th>Asset / Package</th><th>Property / Serial</th><th>Brand / Model</th><th>Location</th><th>Accountable Person</th><th>End User</th><th>Condition</th><th>Action</th></tr></thead>
+          <thead><tr><th>Select</th><th>Asset / Package</th><th>Property / Serial</th><th>Brand / Model</th><th>Location</th><th>Accountable Person</th><th>Condition</th><th>Action</th></tr></thead>
           <tbody>
           <?php foreach ($assets as $asset): ?>
             <tr>
               <td><strong><?= e($asset['item_type']) ?></strong><div class="muted"><?= e($asset['package_type']) ?> - <?= e((string)$asset['program_year']) ?></div></td>
-              <td><?= e($asset['property_no'] ?: 'No property no.') ?><div class="muted"><?= e($asset['serial_no'] ?: 'No serial no.') ?></div></td>
-              <td><?= e($asset['brand'] ?: '-') ?><div class="muted"><?= e($asset['model'] ?: '-') ?></div></td>
-              <td><?= e($asset['current_location'] ?: 'Not recorded') ?></td>
-              <td><strong><?= e($asset['accountable_officer'] ?: 'Not recorded') ?></strong></td>
-              <td><?= e($asset['end_user'] ?: 'Not recorded') ?></td>
-              <td><span class="badge"><?= e($asset['condition_status']) ?></span><div class="muted"><?= e($asset['disposition_status'] ?: '') ?></div></td>
-              <td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=assets&amp;section=manage&amp;edit_asset=<?= (int)$asset['id'] ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this asset? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_asset"><input type="hidden" name="asset_id" value="<?= (int)$asset['id'] ?>"><button class="btn secondary small" type="submit">Delete</button></form></div></td>
+              <td data-label="Numbers"><?= e($asset['property_no'] ?: 'No property no.') ?><div class="muted"><?= e($asset['serial_no'] ?: 'No serial no.') ?></div></td>
+              <td data-label="Model"><?= e($asset['brand'] ?: '-') ?><div class="muted"><?= e($asset['model'] ?: '-') ?></div></td>
+              <td data-label="Location"><?= e($asset['current_location'] ?: 'Not recorded') ?></td>
+              <td data-label="Person"><?= e(personDisplayName($asset['accountable_officer']) ?: 'Not recorded') ?><?php if (trim((string)$asset['end_user']) !== ''): ?><div class="muted">Used by: <?= e(personDisplayName($asset['end_user'])) ?></div><?php endif; ?></td>
+              <td data-label="Condition"><span class="badge"><?= e($asset['condition_status']) ?></span><div class="muted"><?= e($asset['disposition_status'] ?: '') ?></div></td>
+              <td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=assets&amp;section=manage&amp;edit_asset=<?= (int)$asset['id'] ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this asset? This cannot be undone.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="delete_school_asset"><input type="hidden" name="asset_id" value="<?= (int)$asset['id'] ?>"><button class="btn danger small" type="submit">Delete</button></form></div></td>
             </tr>
           <?php endforeach; ?>
-          <?php if (!$assets): ?><tr><td colspan="8" class="empty">No serialized assets are currently recorded for this school.</td></tr><?php endif; ?>
+          <?php if (!$assets): ?><tr><td colspan="8" class="empty"><?= $assetSearch !== '' ? 'No equipment matched your search. Try part of the serial number or item name.' : 'No equipment recorded yet.' ?></td></tr><?php endif; ?>
           </tbody>
         </table>
       </div>
@@ -1268,21 +1155,15 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <?php endif; ?>
 
     <?php if ($schoolPortalView === 'internet'): ?>
-    <section class="cards module-summary-cards">
-      <div class="card"><span>Total ISP Records</span><strong><?= number_format(count($connections)) ?></strong><small>all registered school connections</small></div>
-      <div class="card"><span>Active</span><strong><?= number_format(count(array_filter($connections,static fn($row)=>(string)($row['connection_status']??'Active')==='Active'))) ?></strong><small>currently active connections</small></div>
-      <div class="card"><span>Fiber</span><strong><?= number_format(count(array_filter($connections,static fn($row)=>strtolower((string)($row['connection_type']??''))==='fiber'))) ?></strong><small>fiber connections</small></div>
-      <div class="card"><span>Wireless / Satellite</span><strong><?= number_format(count(array_filter($connections,static fn($row)=>in_array((string)($row['connection_type']??''),['Starlink','LTE/5G','Satellite'],true)))) ?></strong><small>alternative connections</small></div>
-    </section>
     <section class="panel">
-      <div class="panel-head"><div><h2>Internet service providers</h2><p class="subtitle">Maintain every internet subscription separately. Inactive records remain visible for history.</p></div><div class="actions"><button class="btn" type="button" data-open-crud-modal="school-isp-form"><span class="material-symbols-rounded" aria-hidden="true">add</span> Add ISP</button></div></div>
-      <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Type</th><th>Plan / Bandwidth</th><th>Account</th><th>Funding</th><th>Installed</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-      <?php foreach($connections as $connection): ?><tr><td><strong><?= e($connection['provider_name']) ?></strong><div class="muted"><?= e($connection['remarks']?:$connection['project_name']) ?></div></td><td><?= e($connection['connection_type']?:'Not specified') ?></td><td><?= e($connection['plan_description']?:'Not specified') ?><div class="muted"><?= ($connection['bandwidth_mbps']??$connection['max_speed_mbps']??'')!==''?number_format((float)($connection['bandwidth_mbps']??$connection['max_speed_mbps']),2).' Mbps':'Bandwidth not recorded' ?></div></td><td><?= e($connection['account_number']?:'—') ?></td><td><?= e($connection['funding_source']?:'Not recorded') ?></td><td><?= e($connection['installed_date']?:'Not recorded') ?></td><td><span class="badge <?= ($connection['connection_status']??'Active')==='Active'?'':(($connection['connection_status']??'')==='Inactive'?'pending':'issue') ?>"><?= e($connection['connection_status']??'Active') ?></span></td><td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=internet&amp;edit_isp=<?= (int)$connection['id'] ?>">Edit</a><?php if(($connection['connection_status']??'Active')==='Active'): ?><form method="post" onsubmit="return confirm('Deactivate this ISP connection? The record will remain in history.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="deactivate_school_isp"><input type="hidden" name="connection_id" value="<?= (int)$connection['id'] ?>"><button class="btn danger small">Deactivate</button></form><?php endif; ?></div></td></tr><?php endforeach; ?>
-      <?php if(!$connections): ?><tr><td colspan="8" class="empty">No ISP connections recorded yet. Add the school's first provider.</td></tr><?php endif; ?>
+      <div class="panel-head"><div><h2>Internet service providers</h2><p class="subtitle"><?= number_format($activeConnectionCount) ?> active of <?= number_format(count($connections)) ?> recorded. Add one record for each subscription.</p></div><div class="actions"><button class="btn" type="button" data-open-crud-modal="school-isp-form"><span class="material-symbols-rounded" aria-hidden="true">add</span> Add internet</button></div></div>
+      <div class="table-wrap card-list actions-below"><table><thead><tr><th>Provider</th><th>Type</th><th>Plan / Bandwidth</th><th>Account</th><th>Funding</th><th>Installed</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      <?php foreach($connections as $connection): ?><tr><td><strong><?= e($connection['provider_name']) ?></strong><div class="muted"><?= e($connection['remarks']?:$connection['project_name']) ?></div></td><td data-label="Type"><?= e($connection['connection_type']?:'Not specified') ?></td><td data-label="Plan"><?= e($connection['plan_description']?:'Not specified') ?><div class="muted"><?= ($connection['bandwidth_mbps']??$connection['max_speed_mbps']??'')!==''?number_format((float)($connection['bandwidth_mbps']??$connection['max_speed_mbps']),2).' Mbps':'Bandwidth not recorded' ?></div></td><td data-label="Account"><?= e($connection['account_number']?:'—') ?></td><td data-label="Funding"><?= e($connection['funding_source']?:'Not recorded') ?></td><td data-label="Installed"><?= e($connection['installed_date']?:'Not recorded') ?></td><td data-label="Status"><span class="badge <?= ($connection['connection_status']??'Active')==='Active'?'':(($connection['connection_status']??'')==='Inactive'?'pending':'issue') ?>"><?= e($connection['connection_status']??'Active') ?></span></td><td><div class="actions"><a class="btn secondary small" href="school-portal.php?view=internet&amp;edit_isp=<?= (int)$connection['id'] ?>">Edit</a><?php if(($connection['connection_status']??'Active')==='Active'): ?><form method="post" onsubmit="return confirm('Deactivate this ISP connection? The record will remain in history.');"><input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="deactivate_school_isp"><input type="hidden" name="connection_id" value="<?= (int)$connection['id'] ?>"><button class="btn danger small">Deactivate</button></form><?php endif; ?></div></td></tr><?php endforeach; ?>
+      <?php if(!$connections): ?><tr><td colspan="8" class="empty">No internet connection recorded yet. Use Add internet to record the first one.</td></tr><?php endif; ?>
       </tbody></table></div>
     </section>
     <?php $ispTypes=['Fiber','Starlink','DSL','LTE/5G','Satellite','Fixed Wireless','Wireless Broadband','Mobile Data','Cable','Microwave','Leased Line','Other'];$currentIspType=trim((string)($editConnection['connection_type']??''));if($currentIspType!==''&&!in_array($currentIspType,$ispTypes,true)){$ispTypes[]=$currentIspType;}$ispFundingSources=['MOOE','DepEd Central','LGU','Donation','Program Support Funds (PSF)','National Government','Other'];$ispThirdPartySources=['DICT - Free Wi-Fi for All','DICT - PIALEOS (LEO Satellite)','DICT - Other Program'];$currentIspFunding=trim((string)($editConnection['funding_source']??''));if($currentIspFunding!==''&&!in_array($currentIspFunding,$ispFundingSources,true)&&!in_array($currentIspFunding,$ispThirdPartySources,true)){if(stripos($currentIspFunding,'DICT')!==false){$ispThirdPartySources[]=$currentIspFunding;}else{$ispFundingSources[]=$currentIspFunding;}} ?>
-    <form method="post" id="school-isp-form" data-crud-modal-form data-crud-title="<?= $editConnection?'Edit ISP Connection':'Add ISP Connection' ?>" data-crud-auto-open="<?= $editConnection?'1':'0' ?>" class="panel" onsubmit="return confirm('Save this ISP connection?');">
+    <form method="post" id="school-isp-form" data-crud-modal-form data-crud-title="<?= $editConnection?'Edit internet connection':'Add internet connection' ?>" data-crud-auto-open="<?= $editConnection?'1':'0' ?>" class="panel">
       <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="save_school_isp"><input type="hidden" name="connection_id" value="<?= (int)($editConnection['id']??0) ?>">
       <div class="form-grid">
         <div><label>Connection type *</label><select required name="connection_type"><option value="">Select type</option><?php foreach($ispTypes as $option): ?><option <?= strcasecmp($currentIspType,$option)===0?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
@@ -1294,7 +1175,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
         <div><label>Date installed</label><input type="date" name="installed_date" value="<?= e($editConnection['installed_date']??'') ?>"></div>
         <div><label>Status *</label><select required name="connection_status"><?php foreach(['Active','Inactive','Disconnected'] as $option): ?><option <?= (string)($editConnection['connection_status']??'Active')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
         <div class="wide"><label>Remarks</label><textarea name="remarks" rows="3"><?= e($editConnection['remarks']??'') ?></textarea></div>
-      </div><div class="actions"><button class="btn" type="submit">Save ISP Connection</button></div>
+      </div><div class="actions"><button class="btn" type="submit">Save connection</button></div>
     </form>
     <?php if($editConnection): ?><script>document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{const form=document.getElementById('school-isp-form');if(form&&!form.closest('dialog[open]'))document.querySelector('[data-open-crud-modal="school-isp-form"]')?.click()},0));</script><?php endif; ?>
     <?php endif; ?>
@@ -1303,48 +1184,48 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <section class="cards module-summary-cards">
       <div class="card"><span>Total Teachers</span><strong><?= number_format((int)$teacherLaptopSummary['total_teachers']) ?></strong><small>active teaching personnel</small></div>
       <div class="card"><span>With Laptops</span><strong><?= number_format((int)$teacherLaptopSummary['teachers_with_laptops']) ?></strong><small>teachers currently issued a laptop</small></div>
-      <div class="card"><span>Without Laptops</span><strong><?= number_format((int)$teacherLaptopSummary['teachers_without_laptops']) ?></strong><small>remaining coverage gap</small></div>
+      <div class="card"><span>Without Laptops</span><strong><?= number_format((int)$teacherLaptopSummary['teachers_without_laptops']) ?></strong><small>teachers with no laptop yet</small></div>
       <div class="card"><span>Working</span><strong><?= number_format((int)$teacherLaptopSummary['working_laptops']) ?></strong><small>working laptops</small></div>
       <div class="card"><span>Needs Attention</span><strong><?= number_format((int)$teacherLaptopSummary['repair_laptops']+(int)$teacherLaptopSummary['unserviceable_laptops']) ?></strong><small>repair or unserviceable</small></div>
     </section>
     <section class="panel">
-      <div class="panel-head"><div><h2>Consolidated teacher laptop inventory</h2><p class="subtitle">Laptop assets and their recorded end users appear here automatically. Edit or reassign a record to maintain its complete accountability history.</p></div><div class="actions"><a class="btn secondary" href="school-portal.php?action=export_school_teacher_laptops&amp;format=xlsx"><span class="material-symbols-rounded" aria-hidden="true">table_view</span> Excel</a><a class="btn secondary" href="school-portal.php?action=export_school_teacher_laptops&amp;format=pdf"><span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span> PDF</a><button class="btn" type="button" data-open-crud-modal="teacher-laptop-form"><span class="material-symbols-rounded" aria-hidden="true">add</span> Add Laptop</button></div></div>
-      <div class="table-wrap"><table><thead><tr><th>Teacher</th><th>Laptop</th><th>Identifiers</th><th>Source / Date</th><th>Condition</th><th>Status</th><th>Action</th></tr></thead><tbody>
-      <?php $highlightLaptopIds=dcpHighlightIds((string)($_GET['highlight_laptop']??'')); foreach($teacherLaptopRows as $laptop): ?><tr id="laptop-row-<?= (int)$laptop['id'] ?>"<?= isset($highlightLaptopIds[(int)$laptop['id']])?' class="row-highlight"':'' ?>><td><strong><?= e($laptop['teacher_name']?:'Unassigned') ?></strong><div class="muted"><?= e($laptop['employee_id']?:'No employee ID') ?> · <?= e($laptop['position']?:'Position not recorded') ?></div></td><td><?= e($laptop['brand'].' '.$laptop['model']) ?></td><td>SN: <?= e($laptop['serial_number']) ?><div class="muted">Property: <?= e($laptop['property_number']?:'—') ?></div></td><td><?= e($laptop['source_batch']?:'Not recorded') ?><div class="muted"><?= e($laptop['date_issued']?:'No issue date') ?></div></td><td><span class="badge <?= $laptop['condition_status']==='Working'?'':($laptop['condition_status']==='Needs Repair'?'pending':'issue') ?>"><?= e($laptop['condition_status']) ?></span></td><td><span class="badge <?= $laptop['assignment_status']==='Issued'?'':'pending' ?>"><?= e($laptop['assignment_status']) ?></span></td><td><a class="btn secondary small" href="school-portal.php?view=teacher-laptops&amp;edit_laptop=<?= (int)$laptop['id'] ?>">Edit / Reassign</a></td></tr><?php endforeach; ?>
+      <div class="panel-head"><div><h2>Teacher laptops</h2><p class="subtitle">Laptops from your equipment list appear here automatically. Edit one to change its teacher or condition. Past teachers are kept in its history.</p></div><div class="actions"><a class="btn secondary" href="school-portal.php?action=export_school_teacher_laptops&amp;format=xlsx"><span class="material-symbols-rounded" aria-hidden="true">table_view</span> Excel</a><a class="btn secondary" href="school-portal.php?action=export_school_teacher_laptops&amp;format=pdf"><span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span> PDF</a><button class="btn" type="button" data-open-crud-modal="teacher-laptop-form"><span class="material-symbols-rounded" aria-hidden="true">add</span> Add Laptop</button></div></div>
+      <div class="table-wrap card-list actions-below"><table><thead><tr><th>Teacher</th><th>Laptop</th><th>Identifiers</th><th>Source / Date</th><th>Condition</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      <?php $highlightLaptopIds=dcpHighlightIds((string)($_GET['highlight_laptop']??'')); foreach($teacherLaptopRows as $laptop): ?><tr id="laptop-row-<?= (int)$laptop['id'] ?>"<?= isset($highlightLaptopIds[(int)$laptop['id']])?' class="row-highlight"':'' ?>><td><strong><?= e(personDisplayName($laptop['teacher_name'])?:'Unassigned') ?></strong><div class="muted"><?= e($laptop['employee_id']?:'No employee ID') ?> · <?= e($laptop['position']?:'Position not recorded') ?></div></td><td data-label="Laptop"><?= e($laptop['brand'].' '.$laptop['model']) ?></td><td data-label="Numbers">SN: <?= e($laptop['serial_number']) ?><div class="muted">Property: <?= e($laptop['property_number']?:'—') ?></div></td><td data-label="Source"><?= e($laptop['source_batch']?:'Not recorded') ?><div class="muted"><?= e($laptop['date_issued']?:'No issue date') ?></div></td><td data-label="Condition"><span class="badge <?= $laptop['condition_status']==='Working'?'':($laptop['condition_status']==='Needs Repair'?'pending':'issue') ?>"><?= e($laptop['condition_status']) ?></span></td><td data-label="Status"><span class="badge <?= $laptop['assignment_status']==='Issued'?'':'pending' ?>"><?= e($laptop['assignment_status']) ?></span></td><td><a class="btn secondary small" href="school-portal.php?view=teacher-laptops&amp;edit_laptop=<?= (int)$laptop['id'] ?>">Edit / Reassign</a></td></tr><?php endforeach; ?>
       <?php if(!$teacherLaptopRows): ?><tr><td colspan="7" class="empty">No teacher laptops recorded yet.</td></tr><?php endif; ?>
       </tbody></table></div>
     </section>
-    <form method="post" id="teacher-laptop-form" data-crud-modal-form data-crud-title="<?= $editTeacherLaptop?'Edit or Reassign Laptop':'Add Teacher Laptop' ?>" data-crud-auto-open="<?= $editTeacherLaptop?'1':'0' ?>" class="panel" onsubmit="return confirm('Save this laptop and update assignment history?');">
+    <form method="post" id="teacher-laptop-form" data-crud-modal-form data-crud-title="<?= $editTeacherLaptop?'Edit or Reassign Laptop':'Add Teacher Laptop' ?>" data-crud-auto-open="<?= $editTeacherLaptop?'1':'0' ?>" class="panel">
       <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>"><input type="hidden" name="action" value="save_teacher_laptop"><input type="hidden" name="laptop_id" value="<?= (int)($editTeacherLaptop['id']??0) ?>">
       <div class="form-grid">
-        <div class="wide"><label>Assigned teacher / personnel</label><select name="personnel_id"><option value="">Unassigned</option><?php $assignedId=(int)($editTeacherLaptop['assigned_personnel_id']??0); if($assignedId>0&&!in_array($assignedId,array_map('intval',array_column($personnelRecords,'id')),true)): /* keep an assignee who is not in the school list */ ?><option value="<?= $assignedId ?>" selected><?= e(($editTeacherLaptop['assigned_teacher_name']??'')?:'Current assignee') ?></option><?php endif; foreach($personnelRecords as $person): if(!empty($person['inactive']))continue; ?><option value="<?= (int)$person['id'] ?>" <?= (int)($editTeacherLaptop['assigned_personnel_id']??0)===(int)$person['id']?'selected':'' ?>><?= e($person['full_name']) ?> · <?= e($person['employee_id']?:'No employee ID') ?> · <?= e($person['position']?:'No position') ?></option><?php endforeach; ?></select></div>
+        <div class="wide"><label>Assigned teacher / personnel</label><select name="personnel_id"><option value="">Unassigned</option><?php $assignedId=(int)($editTeacherLaptop['assigned_personnel_id']??0); if($assignedId>0&&!in_array($assignedId,array_map('intval',array_column($personnelRecords,'id')),true)): /* keep an assignee who is not in the school list */ ?><option value="<?= $assignedId ?>" selected><?= e(($editTeacherLaptop['assigned_teacher_name']??'')?:'Current assignee') ?></option><?php endif; foreach($personnelRecords as $person): if(!empty($person['inactive']))continue; ?><option value="<?= (int)$person['id'] ?>" <?= (int)($editTeacherLaptop['assigned_personnel_id']??0)===(int)$person['id']?'selected':'' ?>><?= e(personnelListName($person)) ?> · <?= e($person['employee_id']?:'No employee ID') ?> · <?= e($person['position']?:'No position') ?></option><?php endforeach; ?></select></div>
         <div><label>Brand *</label><input required name="brand" value="<?= e($editTeacherLaptop['brand']??'') ?>"></div><div><label>Model *</label><input required name="model" value="<?= e($editTeacherLaptop['model']??'') ?>"></div>
         <div class="wide serial-lookup" data-serial-lookup data-lookup-url="school-portal.php?action=lookup_serial" data-lookup-mode="laptop" data-edit-url="school-portal.php?view=teacher-laptops&amp;edit_laptop="><label for="teacher-laptop-serial">Serial number * <span class="muted">(scan or type, then Enter / Look up)</span></label><div class="serial-lookup-row"><input required id="teacher-laptop-serial" name="serial_number" value="<?= e($editTeacherLaptop['serial_number']??'') ?>" autocomplete="off" placeholder="Scan barcode or type serial number" data-serial-input<?= $editTeacherLaptop?' data-lookup-disabled="1"':'' ?>><button class="btn secondary small" type="button" data-serial-lookup-button<?= $editTeacherLaptop?' hidden':'' ?>>Look up</button></div><div class="serial-lookup-status" data-serial-lookup-status role="status" aria-live="polite"></div></div><div><label>Property number</label><input name="property_number" value="<?= e($editTeacherLaptop['property_number']??'') ?>"></div>
         <div><label>Source / batch</label><input name="source_batch" value="<?= e($editTeacherLaptop['source_batch']??'') ?>" placeholder="DCP Batch, MOOE, Donation"></div><div><label>Date issued</label><input type="date" name="date_issued" value="<?= e($editTeacherLaptop['date_issued']??'') ?>"></div>
         <div><label>Condition</label><select name="condition_status"><?php foreach(['Working','Needs Repair','Unserviceable'] as $option): ?><option <?= (string)($editTeacherLaptop['condition_status']??'Working')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div><div><label>Status</label><select name="assignment_status"><?php foreach(['Issued','Returned','Transferred','Lost'] as $option): ?><option <?= (string)($editTeacherLaptop['assignment_status']??'Issued')===$option?'selected':'' ?>><?= e($option) ?></option><?php endforeach; ?></select></div>
         <div class="wide"><label>Remarks</label><textarea name="remarks" rows="3"><?= e($editTeacherLaptop['remarks']??'') ?></textarea></div>
-      </div><div class="actions"><button class="btn" type="submit">Save Laptop &amp; Assignment</button></div>
+      </div><div class="actions"><button class="btn" type="submit">Save laptop</button></div>
       <?php if($teacherLaptopHistory): ?><div class="assignment-history"><h3>Assignment history</h3><?php foreach($teacherLaptopHistory as $history): ?><div class="history-item"><strong><?= e(teacherLaptopCleanName((string)$history['teacher_name'])) ?></strong><span><?= e($history['employee_id']?:'No employee ID') ?> · <?= e($history['position']?:'No position') ?></span><small><?= e($history['assigned_at']) ?><?= $history['ended_at']?' to '.e($history['ended_at']):' to present' ?> · <?= e($history['assignment_status']) ?></small></div><?php endforeach; ?></div><?php endif; ?>
     </form>
     <?php endif; ?>
 
     <?php if ($schoolPortalView === 'activity'): ?>
     <section class="panel">
-      <div class="panel-head"><div><h2>School portal activity</h2><p class="subtitle">Package and asset updates saved through this school account.</p></div><span class="summary-chip"><strong><?= number_format(count($dataRequests)) ?></strong> recent records</span></div>
-      <div class="table-wrap">
+      <div class="panel-head"><div><h2>Recent changes</h2><p class="subtitle">The latest changes saved from your school account.</p></div><span class="summary-chip"><strong><?= number_format(count($dataRequests)) ?></strong> recent records</span></div>
+      <div class="table-wrap card-list">
         <table>
-          <thead><tr><th>Reference</th><th>Type</th><th>Status</th><th>Saved</th><th>Note</th></tr></thead>
+          <thead><tr><th>Change</th><th>Reference</th><th>Status</th><th>Saved</th><th>Note</th></tr></thead>
           <tbody>
           <?php foreach ($dataRequests as $requestRow): ?>
             <tr>
-              <td>#<?= (int)$requestRow['id'] ?></td>
-              <td><?= e($requestTypeLabel((string)$requestRow['request_type'])) ?></td>
-              <td><span class="badge <?= (string)$requestRow['status'] === 'Pending Review' ? 'pending' : '' ?>"><?= e($requestRow['status']) ?></span></td>
-              <td><?= e(date('M j, Y g:i A', strtotime($requestRow['created_at']))) ?></td>
-              <td><?= e($requestRow['admin_note'] ?: '-') ?></td>
+              <td><strong><?= e($requestTypeLabel((string)$requestRow['request_type'])) ?></strong></td>
+              <td data-label="Reference">#<?= (int)$requestRow['id'] ?></td>
+              <td data-label="Status"><span class="badge <?= (string)$requestRow['status'] === 'Pending Review' ? 'pending' : '' ?>"><?= e($requestRow['status']) ?></span></td>
+              <td data-label="Saved"><?= e(date('M j, Y g:i A', strtotime($requestRow['created_at']))) ?></td>
+              <td data-label="Note"><?= e($requestRow['admin_note'] ?: '-') ?></td>
             </tr>
           <?php endforeach; ?>
-          <?php if (!$dataRequests): ?><tr><td colspan="5" class="empty">No package or asset activity logged yet.</td></tr><?php endif; ?>
+          <?php if (!$dataRequests): ?><tr><td colspan="5" class="empty">No changes saved yet.</td></tr><?php endif; ?>
           </tbody>
         </table>
       </div>
@@ -1354,10 +1235,9 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     <?php if ($schoolPortalView === 'profile'): ?>
     <section class="panel" id="profile-connectivity">
       <div class="panel-head">
-        <div><h2>School profile</h2><p class="subtitle">Save corrections to the school's official profile details.</p></div>
-        <span class="badge">Direct save</span>
+        <div><h2>School profile</h2><p class="subtitle">Correct any detail, then press Save school profile at the bottom.</p></div>
       </div>
-      <form method="post" onsubmit="return confirm('Save school profile and internet access details now?');">
+      <form method="post">
         <input type="hidden" name="csrf" value="<?= e($_SESSION['school_csrf']) ?>">
         <input type="hidden" name="action" value="save_school_submission">
         <div class="form-grid">
@@ -1372,7 +1252,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
           <div><label>Inventory Clerk</label><input name="inventory_clerk" value="<?= e($profileValue('inventory_clerk')) ?>"></div>
           <div class="wide"><label>Network Administrator</label><input name="network_administrator" value="<?= e($profileValue('network_administrator')) ?>"></div>
         </div>
-        <div class="actions" style="margin-top:18px"><button class="btn" type="submit">Save School Profile</button></div>
+        <div class="actions" style="margin-top:18px"><button class="btn" type="submit">Save school profile</button></div>
       </form>
       <dialog class="school-map-dialog" id="school-map-dialog">
         <div class="school-map-dialog-head"><div><h2>Pin school location</h2><p class="subtitle">Search for a place, then click the map or drag the marker to the exact school location.</p></div><button class="map-dialog-close" type="button" id="close-school-map" aria-label="Close map">×</button></div>
@@ -1437,7 +1317,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
         latitudeInput.addEventListener('input',updateReadout);longitudeInput.addEventListener('input',updateReadout);updateReadout();
       })();
       </script>
-      <div class="panel" style="margin-top:20px"><div class="panel-head"><div><h2>Registered internet providers</h2><p class="subtitle">All ISP subscriptions are maintained as separate records.</p></div><a class="btn" href="school-portal.php?view=internet">Manage ISPs</a></div><div class="summary-strip"><?php foreach($connections as $connection): ?><span class="summary-chip"><strong><?= e($connection['provider_name']) ?></strong><?= e($connection['connection_type']?:'Type not recorded') ?> · <?= e($connection['connection_status']??'Active') ?></span><?php endforeach; ?><?php if(!$connections): ?><span class="muted">No ISP records yet.</span><?php endif; ?></div></div>
+      <div class="panel" style="margin-top:20px"><div class="panel-head"><div><h2>Internet providers</h2></div><a class="btn secondary" href="school-portal.php?view=internet">Update internet</a></div><div class="summary-strip"><?php foreach($connections as $connection): ?><span class="summary-chip"><strong><?= e($connection['provider_name']) ?></strong><?= e($connection['connection_type']?:'Type not recorded') ?> · <?= e($connection['connection_status']??'Active') ?></span><?php endforeach; ?><?php if(!$connections): ?><span class="muted">No internet connection recorded yet.</span><?php endif; ?></div></div>
     </section>
     <?php endif; ?>
 
@@ -1466,7 +1346,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
 (()=>{const form=document.getElementById('school-asset-bulk-form');if(!form)return;const options=<?= json_encode(array_map(static fn(array $r):array=>['id'=>(int)$r['id'],'label'=>$r['package_type'].' - '.$r['program_year']],$receipts),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;const grid=form.querySelector('.form-grid');if(!grid)return;const type=document.createElement('div');type.innerHTML='<label><input type="checkbox" name="apply_fields[]" value="item_type"> Asset type</label><input name="item_type" placeholder="Laptop, Smart TV, External Hard Drive">';const pkg=document.createElement('div');pkg.innerHTML='<label><input type="checkbox" name="apply_fields[]" value="receipt_id"> Package</label><select name="receipt_id">'+options.map(x=>`<option value="${x.id}">${x.label}</option>`).join('')+'</select>';grid.prepend(pkg);grid.prepend(type)})();
 </script>
 <script>
-(()=>{const form=document.getElementById('school-asset-bulk-form');if(!form)return;const table=form.nextElementSibling?.querySelector('table');if(!table)return;table.querySelectorAll('tbody tr').forEach(row=>{const link=row.querySelector('a[href*="edit_asset="]');if(!link)return;const id=new URL(link.href).searchParams.get('edit_asset');const cells=row.cells;const key=((cells[2]?.innerText||'')+'|'+(cells[0]?.innerText||'')).toLowerCase().trim();const td=document.createElement('td');td.innerHTML=`<input form="school-asset-bulk-form" type="checkbox" name="asset_ids[]" value="${id}" data-asset-select data-model-key="${key.replace(/"/g,'&quot;')}">`;row.prepend(td)});const boxes=()=>[...document.querySelectorAll('[data-asset-select]')];const count=()=>{form.querySelector('[data-bulk-count]').textContent=boxes().filter(x=>x.checked).length};document.addEventListener('change',e=>{if(e.target.matches('[data-asset-select]'))count()});form.querySelector('[data-select-all-assets]').onclick=()=>{boxes().forEach(x=>x.checked=true);count()};form.querySelector('[data-clear-assets]').onclick=()=>{boxes().forEach(x=>x.checked=false);count()};form.querySelector('[data-select-same-model]').onclick=()=>{const seed=boxes().find(x=>x.checked);if(!seed){alert('Select one asset first.');return}boxes().forEach(x=>x.checked=x.dataset.modelKey===seed.dataset.modelKey);count()}})();
+(()=>{const form=document.getElementById('school-asset-bulk-form');if(!form)return;const table=form.nextElementSibling?.querySelector('table');if(!table)return;table.querySelectorAll('tbody tr').forEach(row=>{const link=row.querySelector('a[href*="edit_asset="]');if(!link)return;const id=new URL(link.href).searchParams.get('edit_asset');const cells=row.cells;const key=((cells[2]?.innerText||'')+'|'+(cells[0]?.innerText||'')).toLowerCase().trim();const td=document.createElement('td');td.innerHTML=`<input form="school-asset-bulk-form" type="checkbox" name="asset_ids[]" value="${id}" data-asset-select aria-label="Select this item" data-model-key="${key.replace(/"/g,'&quot;')}">`;row.prepend(td)});const boxes=()=>[...document.querySelectorAll('[data-asset-select]')];const count=()=>{form.querySelector('[data-bulk-count]').textContent=boxes().filter(x=>x.checked).length};document.addEventListener('change',e=>{if(e.target.matches('[data-asset-select]'))count()});form.querySelector('[data-select-all-assets]').onclick=()=>{boxes().forEach(x=>x.checked=true);count()};form.querySelector('[data-clear-assets]').onclick=()=>{boxes().forEach(x=>x.checked=false);count()};form.querySelector('[data-select-same-model]').onclick=()=>{const seed=boxes().find(x=>x.checked);if(!seed){alert('Select one asset first.');return}boxes().forEach(x=>x.checked=x.dataset.modelKey===seed.dataset.modelKey);count()}})();
 </script>
 <script>
 (()=>{const form=document.getElementById('school-asset-bulk-form');if(!form)return;const types=<?= json_encode(array_values(array_unique(array_filter(array_map(static fn(array $a):string=>trim((string)$a['item_type']),$assets)))),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;const input=form.querySelector('input[name="item_type"]');if(input){const select=document.createElement('select');select.name='item_type';select.innerHTML=types.map(x=>`<option value="${x.replace(/"/g,'&quot;')}">${x}</option>`).join('');input.replaceWith(select)}const refresh=()=>{const total=document.querySelectorAll('[data-asset-select]:checked').length;form.style.display=total>=2?'block':'none'};document.addEventListener('change',e=>{if(e.target.matches('[data-asset-select]'))refresh()});refresh()})();
@@ -1509,7 +1389,7 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
     modeButtons.forEach(button=>button.classList.toggle('active',button.dataset.entryMode===mode));
     singleFields.forEach(field=>{field.hidden=bulk;field.querySelectorAll('input,select,textarea').forEach(control=>control.disabled=bulk)});
     workspace.hidden=!bulk;storage.disabled=!bulk;model.required=bulk;requiredMark.hidden=!bulk;
-    clearButton.hidden=!bulk;submitButton.textContent=bulk?'Add All Listed Assets':'Save New Asset Now';
+    clearButton.hidden=!bulk;submitButton.textContent=bulk?'Save all listed items':'Save equipment';
     if(bulk)setTimeout(()=>input.focus(),0);
   };
   modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.entryMode)));
@@ -1523,5 +1403,28 @@ $workspacePercent = (int)round(($workspaceStepsComplete/4)*100);
 </script>
 <?php endif; ?>
 <?php dcpScripts(); ?>
+<script>
+(() => {
+  // One press, one save: ignore a second press while the first is still being sent.
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method.toLowerCase() !== 'post') return;
+    if (form.dataset.sent === '1') { event.preventDefault(); return; }
+    form.dataset.sent = '1';
+  });
+  addEventListener('pageshow', () => document.querySelectorAll('form[data-sent]').forEach(form => delete form.dataset.sent));
+  // The multi-edit form sits above the list, so offer a way back to it from any row.
+  const bulk = document.getElementById('school-asset-bulk-form');
+  if (!bulk) return;
+  const bar = document.createElement('div'); bar.className = 'select-bar'; bar.hidden = true; bar.setAttribute('role', 'status');
+  const text = document.createElement('span'), go = document.createElement('button');
+  go.type = 'button'; go.className = 'btn small'; go.textContent = 'Edit together';
+  go.onclick = () => { bulk.scrollIntoView({block:'start'}); bulk.querySelector('input:not([type="hidden"]),select')?.focus({preventScroll:true}); };
+  bar.append(text, go); document.body.append(bar);
+  const refresh = () => { const total = document.querySelectorAll('[data-asset-select]:checked').length; bar.hidden = total < 1; go.hidden = total < 2; text.textContent = total === 1 ? '1 selected. Select more to edit them together.' : `${total} selected`; };
+  document.addEventListener('change', event => { if (event.target.matches('[data-asset-select]')) refresh(); });
+  document.addEventListener('click', event => { if (event.target.closest('[data-select-all-assets],[data-clear-assets],[data-select-same-model]')) setTimeout(refresh); });
+})();
+</script>
 </body>
 </html>

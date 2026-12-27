@@ -1,6 +1,6 @@
 (() => {
   const PAGE_SIZES = [10, 20, 30, 50, 100];
-  const DEFAULT_PAGE_SIZE = 20;
+  const DEFAULT_PAGE_SIZE = matchMedia('(max-width: 900px)').matches ? 10 : 20;
 
   const pageSequence = (current, total) => {
     if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
