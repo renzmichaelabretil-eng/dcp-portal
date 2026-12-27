@@ -1935,7 +1935,7 @@ if (($_GET['action'] ?? '') === 'school_map') {
     // embed=1 blends the map into the portal page; without it the map opens as its own full page.
     $mapHtml=schoolMapHtml($pdo,isset($_GET['embed']));$etag='"'.md5($mapHtml).'"';
     // The sandbox keeps the map's own script away from the portal session.
-    header("Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'");
+    header("Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; frame-ancestors 'self'");
     header('Content-Type: text/html; charset=UTF-8');
     header_remove('Pragma');header_remove('Expires');
     header('Cache-Control: private, no-cache');header('ETag: '.$etag);
