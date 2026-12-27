@@ -3,7 +3,7 @@
 <?php else: ?>
 <div class="school-map">
   <iframe id="school-map-frame" src="index.php?action=school_map&amp;embed=1" title="Leyte barangay and school map" sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"></iframe>
-  <p class="school-map-note"><span>Map data as of December 27, 2026. 176 barangays have an estimated district that the PSDS has not confirmed yet.</span><a href="index.php?action=school_map" target="_blank" rel="noopener">Open full screen</a><small>Borders: NAMRIA/PSA via OCHA HDX 2018 (CC BY-IGO), adapted. School list: SDO Leyte. Locations and roads: © OpenStreetMap contributors (ODbL). Not a legal boundary.</small></p>
+  <p class="school-map-note"><span><?= schoolMapIsLive((string)file_get_contents(schoolMapFile())) ? 'School names, levels, districts and GPS come from this system each time the map opens. Borders, roads and school grounds are from December 27, 2026.' : 'This map file is not connected to the system. It shows saved school data only.' ?> 176 barangays have an estimated district that the PSDS has not confirmed yet.</span><a href="index.php?action=school_map" target="_blank" rel="noopener">Open full screen</a><small>Borders: NAMRIA/PSA via OCHA HDX 2018 (CC BY-IGO), adapted. School list: SDO Leyte. Locations and roads: © OpenStreetMap contributors (ODbL). Not a legal boundary.</small></p>
 </div>
 <script>
 (() => {

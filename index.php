@@ -4,6 +4,7 @@ require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/schools_by_district.php';
+require __DIR__ . '/lib/school_map.php';
 require __DIR__ . '/lib/simple_pdf.php';
 require __DIR__ . '/lib/teacher_laptops.php';
 require_once __DIR__ . '/lib/coordinates.php';
@@ -27,8 +28,6 @@ if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(24));
 }
 
-/** The map is kept in data/ (not in Git), so only signed-in admins can open it. */
-function schoolMapFile(): string { return __DIR__ . '/data/maps/leyte-school-map.html'; }
 function flash(string $message, string $type = 'success'): void { $_SESSION['flash'] = [$message, $type]; }
 function currentAdminUrl(): string {
     $query = (string)($_SERVER['QUERY_STRING'] ?? '');
@@ -1932,22 +1931,16 @@ if (($_GET['action'] ?? '') === 'export_r8_functional_computers') {
     fclose($out);exit;
 }
 if (($_GET['action'] ?? '') === 'school_map') {
-    $mapFile=schoolMapFile();
-    if(!is_file($mapFile)){http_response_code(404);exit('The map file has not been uploaded yet.');}
+    if(!is_file(schoolMapFile())){http_response_code(404);exit('The map file has not been uploaded yet.');}
     // embed=1 blends the map into the portal page; without it the map opens as its own full page.
-    $mapExtra=isset($_GET['embed'])
-        ? (string)file_get_contents(__DIR__.'/pages/school-map-embed.html')
-        : '<style>@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)!important}}</style>';
-    $etag='"'.md5(md5_file($mapFile).$mapExtra).'"';
+    $mapHtml=schoolMapHtml($pdo,isset($_GET['embed']));$etag='"'.md5($mapHtml).'"';
     // The sandbox keeps the map's own script away from the portal session.
     header("Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'");
     header('Content-Type: text/html; charset=UTF-8');
     header_remove('Pragma');header_remove('Expires');
     header('Cache-Control: private, no-cache');header('ETag: '.$etag);
     if(str_contains((string)($_SERVER['HTTP_IF_NONE_MATCH']??''),trim($etag,'"'))){http_response_code(304);exit;}
-    $mapHtml=(string)file_get_contents($mapFile);
-    $headEnd=strpos($mapHtml,'</head>');
-    echo $headEnd===false?$mapHtml:substr_replace($mapHtml,$mapExtra,$headEnd,0);exit;
+    echo $mapHtml;exit;
 }
 if (($_GET['action'] ?? '') === 'export_schools_by_district') {
     $area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
