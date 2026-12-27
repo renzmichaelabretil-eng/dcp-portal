@@ -17,7 +17,7 @@ $pdo = db();
 $page = $_GET['page'] ?? 'dashboard';
 $schedulerRequested = $page === 'scheduler' || ($_POST['action'] ?? '') === 'save_schedule' || ($_GET['action']??'')==='export_schedules';
 if ($schedulerRequested) { require_once __DIR__ . '/lib/scheduler.php'; }
-$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'schools-by-district', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
+$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'schools-by-district', 'school-map', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
 $allowedPages[] = 'scheduler';
 if (!in_array($page, $allowedPages, true)) {
     $page = 'dashboard';
@@ -27,6 +27,8 @@ if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(24));
 }
 
+/** The map is kept in data/ (not in Git), so only signed-in admins can open it. */
+function schoolMapFile(): string { return __DIR__ . '/data/maps/leyte-school-map.html'; }
 function flash(string $message, string $type = 'success'): void { $_SESSION['flash'] = [$message, $type]; }
 function currentAdminUrl(): string {
     $query = (string)($_SERVER['QUERY_STRING'] ?? '');
@@ -1929,6 +1931,20 @@ if (($_GET['action'] ?? '') === 'export_r8_functional_computers') {
     foreach ($rows as $row) { fputcsv($out, $row); }
     fclose($out);exit;
 }
+if (($_GET['action'] ?? '') === 'school_map') {
+    $mapFile=schoolMapFile();
+    if(!is_file($mapFile)){http_response_code(404);exit('The map file has not been uploaded yet.');}
+    $etag='"'.md5_file($mapFile).'-1"';
+    // The sandbox keeps the map's own script away from the portal session.
+    header("Content-Security-Policy: sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'");
+    header('Content-Type: text/html; charset=UTF-8');
+    header_remove('Pragma');header_remove('Expires');
+    header('Cache-Control: private, no-cache');header('ETag: '.$etag);
+    if(str_contains((string)($_SERVER['HTTP_IF_NONE_MATCH']??''),trim($etag,'"'))){http_response_code(304);exit;}
+    // On narrow screens the map's grid must shrink to the frame instead of overflowing it.
+    $mapFix='<style>@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)!important}}</style></head>';
+    echo preg_replace('~</head>~',$mapFix,(string)file_get_contents($mapFile),1);exit;
+}
 if (($_GET['action'] ?? '') === 'export_schools_by_district') {
     $area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
     $xlsx=schoolsByDistrictWorkbook(groupSchoolsByDistrict(schoolsByDistrictRows($pdo,$area,$district)));
@@ -2087,6 +2103,7 @@ $pageTitles = [
     'school-form' => ['Edit School Profile', 'Update the school name and registry classification'],
     'monitoring' => ['School ICT Monitoring', 'Review ICT coverage and school records from 2015 onward'],
     'leadership-directory' => ['School Leadership Directory', 'School leadership and ICT contacts for DCP coordination'],
+    'school-map' => ['School Map', 'Barangay borders, school districts and school locations in Leyte'],
     'schools-by-district' => ['Schools by District', 'Every school listed under its district, ready to download'],
     'districts-by-area' => ['Districts by Area', 'Compare elementary and secondary schools across each district'],
     'scheduler' => ['Scheduler', 'Browse schedules by week, day, date range, area and district'],
@@ -2145,6 +2162,7 @@ $pageTitles = [
         <a class="<?= navClass('schools', $page) ?>" href="index.php?page=schools"><span class="icon" aria-hidden="true">school</span><span>School Registry</span></a>
         <a class="<?= $page === 'districts-by-area' ? 'active' : '' ?>" href="index.php?page=districts-by-area"><span class="icon" aria-hidden="true">map</span><span>Districts by Area</span></a>
         <a class="<?= $page === 'schools-by-district' ? 'active' : '' ?>" href="index.php?page=schools-by-district"><span class="icon" aria-hidden="true">table_view</span><span>Schools by District</span></a>
+        <a class="<?= $page === 'school-map' ? 'active' : '' ?>" href="index.php?page=school-map"><span class="icon" aria-hidden="true">location_on</span><span>School Map</span></a>
         <a class="<?= $page === 'leadership-directory' ? 'active' : '' ?>" href="index.php?page=leadership-directory"><span class="icon" aria-hidden="true">contact_phone</span><span>School Leadership</span></a>
         <a class="<?= $page === 'scheduler' ? 'active' : '' ?>" href="index.php?page=scheduler"><span class="icon" aria-hidden="true">calendar_month</span><span>Scheduler</span></a>
         <a class="<?= navClass('monitoring', $page) ?>" href="index.php?page=monitoring"><span class="icon" aria-hidden="true">fact_check</span><span>School Monitoring</span></a>
@@ -2521,6 +2539,8 @@ $pageTitles = [
         require __DIR__ . '/pages/scheduler.php';
     elseif ($page === 'leadership-directory'):
         require __DIR__ . '/pages/leadership-directory.php';
+    elseif ($page === 'school-map'):
+        require __DIR__ . '/pages/school-map.php';
     elseif ($page === 'schools-by-district'):
         require __DIR__ . '/pages/schools-by-district.php';
     elseif ($page === 'districts-by-area'):

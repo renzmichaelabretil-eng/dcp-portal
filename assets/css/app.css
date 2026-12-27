@@ -3367,3 +3367,7 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
   .sbd-district > summary { flex-wrap:wrap; gap:6px 10px; }
   .sbd-district > summary small { flex-basis:100%; margin-left:17px; }
 }
+
+/* School Map */
+.school-map-frame { display:block; width:100%; height:calc(100vh - 150px); min-height:540px; margin-bottom:10px; border:1px solid var(--admin-border); border-radius:12px; background:#dcedf3; }
+@media (max-width:640px) { .school-map-frame { width:calc(100% + 24px); height:80vh; margin-left:-12px; } }
