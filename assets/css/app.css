@@ -3337,3 +3337,33 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
 .personnel-name-copy { display:inline-flex; align-items:flex-start; gap:8px; }
 .personnel-name-copy > .school-id-copy-button { flex:0 0 auto; width:28px; min-width:28px; height:28px; min-height:28px; padding:0; margin-top:-3px; }
 .personnel-name-copy > .school-id-copy-button b { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* Schools by District */
+.sbd-areas { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+.sbd-areas a { padding:8px 14px; border:1px solid var(--admin-border-strong); border-radius:999px; color:var(--admin-text); font-size:.875rem; font-weight:600; text-decoration:none; }
+.sbd-areas a:hover { border-color:var(--brand-green); }
+.sbd-areas a.active { color:#fff; background:var(--brand-deep); border-color:var(--brand-deep); }
+.sbd-tools { display:flex; gap:10px; margin-bottom:8px; }
+.sbd-tools input { flex:1 1 auto; min-width:0; }
+.sbd-tools .btn { flex:0 0 auto; }
+.sbd-area { margin:22px 0 8px; color:var(--brand-deep); font-size:1rem; }
+.sbd-district { margin-bottom:8px; border:1px solid var(--admin-border); border-radius:12px; background:#fff; overflow:hidden; }
+.sbd-district[hidden],.sbd-area[hidden] { display:none; }
+.sbd-district[open] { border-color:var(--brand-green); }
+.sbd-district > summary { display:flex; align-items:center; gap:12px; padding:13px 16px; cursor:pointer; list-style:none; }
+.sbd-district > summary::-webkit-details-marker { display:none; }
+.sbd-district > summary::before { content:""; flex:0 0 auto; width:7px; height:7px; border:solid var(--brand-green); border-width:0 2px 2px 0; transform:rotate(-45deg); transition:transform .15s ease; }
+.sbd-district[open] > summary::before { transform:rotate(45deg); }
+.sbd-district > summary:hover { background:#f4f9f5; }
+.sbd-district > summary:focus-visible { outline:2px solid var(--brand-green); outline-offset:-2px; }
+.sbd-district > summary small { margin-left:auto; color:var(--admin-muted); }
+.sbd-count { padding:3px 10px; border-radius:999px; color:var(--brand-deep); background:var(--brand-gold-soft); font-size:.8rem; font-weight:700; white-space:nowrap; }
+.sbd-body { padding:0 16px 16px; overflow-x:auto; }
+.sbd-body table { width:100%; margin-bottom:12px; }
+.sbd-body th:nth-child(3),.sbd-body td:nth-child(3) { min-width:170px; }
+.sbd-body th,.sbd-body td { padding:10px 8px!important; }
+.sbd-cards { display:grid!important; grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important; }
+@media (max-width:640px) {
+  .sbd-district > summary { flex-wrap:wrap; gap:6px 10px; }
+  .sbd-district > summary small { flex-basis:100%; margin-left:17px; }
+}

@@ -2,7 +2,8 @@
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/lib/db.php';
-require __DIR__ . '/lib/xlsx.php';
+require_once __DIR__ . '/lib/xlsx.php';
+require __DIR__ . '/lib/schools_by_district.php';
 require __DIR__ . '/lib/simple_pdf.php';
 require __DIR__ . '/lib/teacher_laptops.php';
 require_once __DIR__ . '/lib/coordinates.php';
@@ -16,7 +17,7 @@ $pdo = db();
 $page = $_GET['page'] ?? 'dashboard';
 $schedulerRequested = $page === 'scheduler' || ($_POST['action'] ?? '') === 'save_schedule' || ($_GET['action']??'')==='export_schedules';
 if ($schedulerRequested) { require_once __DIR__ . '/lib/scheduler.php'; }
-$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
+$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'schools-by-district', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
 $allowedPages[] = 'scheduler';
 if (!in_array($page, $allowedPages, true)) {
     $page = 'dashboard';
@@ -1928,6 +1929,14 @@ if (($_GET['action'] ?? '') === 'export_r8_functional_computers') {
     foreach ($rows as $row) { fputcsv($out, $row); }
     fclose($out);exit;
 }
+if (($_GET['action'] ?? '') === 'export_schools_by_district') {
+    $area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
+    $xlsx=schoolsByDistrictWorkbook(groupSchoolsByDistrict(schoolsByDistrictRows($pdo,$area,$district)));
+    $slug=trim((string)preg_replace('/[^A-Za-z0-9]+/','-',($area!==''?'Area '.$area:'All Areas').' '.$district),'-');
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="Schools-by-District-'.$slug.'-'.date('Y-m-d').'.xlsx"');
+    header('Content-Length: '.strlen($xlsx));echo $xlsx;exit;
+}
 if (($_GET['action'] ?? '') === 'export_school_list') {
     $q=trim((string)($_GET['q']??''));$area=trim((string)($_GET['area']??''));$district=trim((string)($_GET['district']??''));
     $level=trim((string)($_GET['level']??''));$offering=trim((string)($_GET['offering']??''));
@@ -2078,6 +2087,7 @@ $pageTitles = [
     'school-form' => ['Edit School Profile', 'Update the school name and registry classification'],
     'monitoring' => ['School ICT Monitoring', 'Review ICT coverage and school records from 2015 onward'],
     'leadership-directory' => ['School Leadership Directory', 'School leadership and ICT contacts for DCP coordination'],
+    'schools-by-district' => ['Schools by District', 'Every school listed under its district, ready to download'],
     'districts-by-area' => ['Districts by Area', 'Compare elementary and secondary schools across each district'],
     'scheduler' => ['Scheduler', 'Browse schedules by week, day, date range, area and district'],
     'school-access-history' => ['School Access History', 'Review when school accounts signed in to the portal'],
@@ -2133,7 +2143,9 @@ $pageTitles = [
       <div class="nav-group">
         <span class="nav-group-label">Schools &amp; People</span>
         <a class="<?= navClass('schools', $page) ?>" href="index.php?page=schools"><span class="icon" aria-hidden="true">school</span><span>School Registry</span></a>
-        <a class="<?= $page === 'districts-by-area' ? 'active' : '' ?>" href="index.php?page=districts-by-area"><span class="icon" aria-hidden="true">map</span><span>Districts by Area</span></a><a class="<?= $page === 'leadership-directory' ? 'active' : '' ?>" href="index.php?page=leadership-directory"><span class="icon" aria-hidden="true">contact_phone</span><span>School Leadership</span></a>
+        <a class="<?= $page === 'districts-by-area' ? 'active' : '' ?>" href="index.php?page=districts-by-area"><span class="icon" aria-hidden="true">map</span><span>Districts by Area</span></a>
+        <a class="<?= $page === 'schools-by-district' ? 'active' : '' ?>" href="index.php?page=schools-by-district"><span class="icon" aria-hidden="true">table_view</span><span>Schools by District</span></a>
+        <a class="<?= $page === 'leadership-directory' ? 'active' : '' ?>" href="index.php?page=leadership-directory"><span class="icon" aria-hidden="true">contact_phone</span><span>School Leadership</span></a>
         <a class="<?= $page === 'scheduler' ? 'active' : '' ?>" href="index.php?page=scheduler"><span class="icon" aria-hidden="true">calendar_month</span><span>Scheduler</span></a>
         <a class="<?= navClass('monitoring', $page) ?>" href="index.php?page=monitoring"><span class="icon" aria-hidden="true">fact_check</span><span>School Monitoring</span></a>
         <a class="<?= navClass('personnel', $page) ?>" href="index.php?page=personnel-directory&amp;type=all"><span class="icon" aria-hidden="true">groups</span><span>Personnel</span></a>
@@ -2509,6 +2521,8 @@ $pageTitles = [
         require __DIR__ . '/pages/scheduler.php';
     elseif ($page === 'leadership-directory'):
         require __DIR__ . '/pages/leadership-directory.php';
+    elseif ($page === 'schools-by-district'):
+        require __DIR__ . '/pages/schools-by-district.php';
     elseif ($page === 'districts-by-area'):
         require __DIR__ . '/pages/districts-current-supervisors.php';
 
