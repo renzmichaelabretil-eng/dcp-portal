@@ -28,7 +28,7 @@ $recipientEntries=array_sum(array_column($recipientRows,'receipt_entries'));
 $recipientQuantity=array_sum(array_column($recipientRows,'total_quantity'));
 $coveredYears=[];$coveredDistricts=[];$coveredAreas=[];
 foreach($recipientRows as $school){
-    foreach(array_filter(array_map('trim',explode(',',$school['years_text']))) as $year){$coveredYears[$year]=true;}
+    foreach(array_filter(array_map('trim',explode(',',$school['years_text']))) as $year){if($year!=='Not recorded'){$coveredYears[$year]=true;}}
     if(trim((string)$school['district'])!==''){$coveredDistricts[$school['district']]=true;}
     if(trim((string)$school['area'])!==''){$coveredAreas[$school['area']]=true;}
 }
@@ -44,7 +44,7 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
     <input type="hidden" name="page" value="package-recipients">
     <select required name="package"><option value="">Select package</option><?php foreach($packageOptions as $option): ?><option value="<?= e($option['package_type']) ?>" <?= $selectedPackage===$option['package_type']?'selected':'' ?>><?= e($option['package_type']) ?> · <?= number_format((int)$option['recipient_schools']) ?> schools</option><?php endforeach; ?></select>
     <input name="q" value="<?= e($recipientQ) ?>" placeholder="Search school name or School ID">
-    <select name="year"><option value="">All received years</option><?php foreach($recipientYears as $year): ?><option value="<?= e((string)$year) ?>" <?= $recipientYear===(int)$year?'selected':'' ?>><?= e((string)$year) ?></option><?php endforeach; ?></select>
+    <select name="year"><option value="">All received years</option><?php foreach($recipientYears as $year): ?><option value="<?= e((string)$year) ?>" <?= $recipientYear===(int)$year?'selected':'' ?>><?= e(packageYear($year)) ?></option><?php endforeach; ?></select>
     <select name="area"><option value="">All areas</option><?php foreach($recipientAreas as $area): ?><option value="<?= e($area) ?>" <?= $recipientArea===$area?'selected':'' ?>>Area <?= e($area) ?></option><?php endforeach; ?></select>
     <select name="district"><option value="">All districts</option><?php foreach($recipientDistricts as $district): ?><option value="<?= e($district) ?>" <?= $recipientDistrict===$district?'selected':'' ?>><?= e($district) ?></option><?php endforeach; ?></select>
     <select name="level"><option value="">Elementary &amp; Secondary</option><option value="Elementary" <?= $recipientLevel==='Elementary'?'selected':'' ?>>Elementary</option><option value="Secondary" <?= $recipientLevel==='Secondary'?'selected':'' ?>>Secondary</option></select>
@@ -54,7 +54,7 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
 
 <?php if($selectedPackage!==''): ?>
 <div class="cards package-recipient-summary">
-  <div class="card"><span>Selected Package</span><strong class="package-recipient-name"><?= e($selectedPackage) ?></strong><small><?= $recipientYear?$recipientYear.' recipients':'all recorded years' ?></small></div>
+  <div class="card"><span>Selected Package</span><strong class="package-recipient-name"><?= e($selectedPackage) ?></strong><small><?= $recipientYear?(packageYear($recipientYear)==='Not recorded'?'year not recorded':$recipientYear.' recipients'):'all recorded years' ?></small></div>
   <div class="card"><span>Recipient Schools</span><strong><?= number_format($recipientSchools) ?></strong><small>unique schools in current filters</small></div>
   <div class="card"><span>Receipt Entries</span><strong><?= number_format($recipientEntries) ?></strong><small>matching delivery records</small></div>
   <div class="card"><span>Total Package Quantity</span><strong><?= number_format($recipientQuantity) ?></strong><small>sum of recorded quantities</small></div>
@@ -62,7 +62,7 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
 </div>
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Recipient school list</h2><p class="subtitle"><?= e($selectedPackage) ?><?= $recipientYear?' · '.$recipientYear:'' ?></p></div><span class="summary-chip"><strong><?= number_format($recipientSchools) ?></strong> schools</span></div>
+  <div class="panel-head"><div><h2>Recipient school list</h2><p class="subtitle"><?= e($selectedPackage) ?><?= $recipientYear?' · '.(packageYear($recipientYear)==='Not recorded'?'Year not recorded':$recipientYear):'' ?></p></div><span class="summary-chip"><strong><?= number_format($recipientSchools) ?></strong> schools</span></div>
   <div id="recipient-list" class="table-wrap"><table data-no-pagination><?php $pagedRows=pagedList($recipientRows,['Area'=>'area','District'=>'district','School ID'=>'school_code','Recipient School'=>'school_name','Level / Offering'=>static fn($s)=>$s['school_level'].' '.$s['curricular_offering'],'Year(s) Received'=>'years_text','Receipt Entries'=>'receipt_entries','Total Qty'=>'total_quantity','Latest Status'=>'latest_status','Action'=>null],'schools','recipient-list'); ?><thead><tr><?= $pagedRows['head'] ?></tr></thead><tbody>
   <?php foreach($pagedRows['rows'] as $school): ?>
     <tr>
@@ -71,7 +71,7 @@ $exportUrl='index.php?'.http_build_query(array_merge(['action'=>'export_package_
       <td><strong><?= e($school['school_code']) ?></strong></td>
       <td><a class="school-name" href="index.php?page=school-profile&amp;id=<?= $school['school_db_id'] ?>"><?= e($school['school_name']) ?></a><div class="muted"><?= e($school['funding_text']) ?></div></td>
       <td><strong><?= e($school['school_level']) ?></strong><div class="muted"><?= e($school['curricular_offering']) ?></div></td>
-      <td><strong><?= e($school['years_text']) ?></strong><div class="muted"><?= e($school['latest_date']?:'Date not specified') ?></div></td>
+      <td><strong><?= e($school['years_text']) ?></strong><div class="muted"><?= e(packageDate($school['latest_date'])) ?></div></td>
       <td><?= number_format((int)$school['receipt_entries']) ?></td>
       <td><strong><?= number_format((int)$school['total_quantity']) ?></strong></td>
       <td><span class="badge <?= statusClass($school['latest_status']) ?>"><?= e($school['latest_status']) ?></span><div class="muted"><?= e($school['latest_functionality']) ?></div></td>

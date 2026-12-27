@@ -76,3 +76,17 @@ function hiredDate(?string $value): string {
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
     return $date && $date->format('Y-m-d') === $value ? $date->format('M j, Y') : $value;
 }
+
+/** Blank workbook dates were saved as 1970. Show them as missing, not as a real year or date. */
+function packageYear(int|string|null $year): string {
+    $year = trim((string)$year);
+    return in_array($year, ['', '0', '1970'], true) ? 'Not recorded' : $year;
+}
+function packageDate(?string $date): string {
+    $date = trim((string)$date);
+    return in_array($date, ['', '1970-01-01', '0000-00-00'], true) ? 'Not recorded' : $date;
+}
+/** Drops a 1970 year from saved text such as "DCP 1970". Property numbers are not touched. */
+function withoutMissingYear(?string $text): string {
+    return trim((string)preg_replace('/(?: ·)? 1970(?= |$)/u', '', (string)$text));
+}

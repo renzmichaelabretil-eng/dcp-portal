@@ -75,8 +75,8 @@
           fill('brand', source.brand);
           fill('model', source.model);
           fill('property_number', source.property_number ?? source.property_no);
-          fill('source_batch', source.source_batch ?? [source.package_type, source.program_year].filter(Boolean).join(' · '));
-          fill('date_issued', source.date_issued ?? source.received_date);
+          fill('source_batch', source.source_batch ?? [source.package_type, Number(source.program_year) === 1970 ? '' : source.program_year].filter(Boolean).join(' · '));
+          fill('date_issued', source.date_issued ?? (source.received_date === '1970-01-01' ? '' : source.received_date));
         }
         if (data.laptop) {
           show('warn', `Laptop record found at <strong>${schoolLabel(data.laptop)}</strong>. Saving will link that record to your school (its history is kept). No duplicate will be created.`);
