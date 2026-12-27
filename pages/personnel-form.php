@@ -12,7 +12,7 @@ if(!$schoolId&&$schoolCode!==''){
 }
 if($personnelId){
     $stmt=$pdo->prepare('SELECT * FROM school_personnel WHERE id=?');$stmt->execute([$personnelId]);$person=$stmt->fetch();
-    if($person){$schoolId=(int)$person['school_id'];}
+    if($person){$schoolId=(int)$person['school_id'];$person=properPersonnel($person);}
 }
 $stmt=$pdo->prepare('SELECT id,school_id,school_name,district,area FROM schools WHERE id=?');$stmt->execute([$schoolId]);$personSchool=$stmt->fetch();
 $schoolOptions=$pdo->query('SELECT school_id,school_name,district FROM schools ORDER BY school_id')->fetchAll();

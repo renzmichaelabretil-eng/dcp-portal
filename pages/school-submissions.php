@@ -223,9 +223,9 @@ $schoolSortHeader=static function(string $field,string $label)use($schoolSort,$s
       <div class="detail-grid">
         <div><span>Complete address</span><strong><?= e($profile['complete_address'] ?? 'Not provided') ?></strong></div>
         <div><span>Coordinates</span><strong><?= e((string)($profile['latitude'] ?? '')) ?>, <?= e((string)($profile['longitude'] ?? '')) ?></strong></div>
-        <div><span>School head</span><strong><?= e($profile['school_head'] ?? 'Not provided') ?></strong></div>
-        <div><span>Inventory clerk</span><strong><?= e($profile['inventory_clerk'] ?? 'Not provided') ?></strong></div>
-        <div><span>Network administrator</span><strong><?= e($profile['network_administrator'] ?? 'Not provided') ?></strong></div>
+        <div><span>School head</span><strong><?= e(properCaseName($profile['school_head'] ?? 'Not provided')) ?></strong></div>
+        <div><span>Inventory clerk</span><strong><?= e(properCaseName($profile['inventory_clerk'] ?? 'Not provided')) ?></strong></div>
+        <div><span>Network administrator</span><strong><?= e(properCaseName($profile['network_administrator'] ?? 'Not provided')) ?></strong></div>
         <div><span>PSGC</span><strong><?= e($profile['psgc'] ?? 'Not provided') ?></strong></div>
       </div>
     </div>

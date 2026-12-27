@@ -542,6 +542,29 @@ function updateSchoolPortalPackageDirect(PDO $pdo, int $schoolId, string $email,
     }
 }
 
+/** Permanently deletes one internet provider record of a school. Returns the deleted row, or null when it is not in that school. */
+function deleteSchoolInternetConnection(PDO $pdo, int $schoolId, int $connectionId): ?array
+{
+    $find = $pdo->prepare('SELECT * FROM school_internet_connections WHERE id=? AND school_id=?');
+    $find->execute([$connectionId, $schoolId]);
+    $row = $find->fetch(PDO::FETCH_ASSOC);
+    if (!$row) { return null; }
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM school_internet_connections WHERE id=? AND school_id=?')->execute([$connectionId, $schoolId]);
+        // Records without a project came from the old one-per-school table, which system updates copy from.
+        // Clear that copy too, or the deleted provider would come back.
+        if (trim((string)$row['project_name']) === '') {
+            $pdo->prepare('DELETE FROM school_connectivity WHERE school_id=?')->execute([$schoolId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $error;
+    }
+    return $row;
+}
+
 function deleteSchoolPortalRecordDirect(PDO $pdo, int $schoolId, string $email, string $type, int $recordId): array
 {
     if ($recordId <= 0) { throw new InvalidArgumentException('A valid record was not selected.'); }

@@ -3547,3 +3547,6 @@ input[type="checkbox"],input[type="radio"] { accent-color:var(--admin-primary); 
 }
 .device-count-track > span { background:linear-gradient(90deg,var(--brand-deep),var(--brand-green))!important; }
 @media screen and (max-width:900px) { .tabs a,.segmented a { display:inline-flex!important; align-items:center; justify-content:center; } }
+
+/* Internet providers: stack Edit, Deactivate and Delete on laptops so they do not cover other columns. */
+@media (min-width: 901px) { .isp-actions { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 2px; } }

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/proper-case.php';
 // Current district supervision roster supplied by the division, 2026-10-31.
 // Designation is independent of a person's substantive plantilla position.
 function districtPsdsSeedRoster(): array {
@@ -51,7 +52,7 @@ function currentDistrictPsds(string $district): ?string {
     if($assignments===null){
         $pdo=db();ensureDistrictSupervisorAssignments($pdo);$assignments=[];
         foreach($pdo->query('SELECT district_key,supervisor_name,designation_note FROM district_supervisor_assignments')->fetchAll(PDO::FETCH_ASSOC) as $row){
-            $name=(string)($row['supervisor_name']??'');
+            $name=properCaseName((string)($row['supervisor_name']??''));
             if($name!==''&&!empty($row['designation_note']))$name.=' — '.$row['designation_note'];
             $assignments[$row['district_key']]=$name;
         }

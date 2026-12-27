@@ -42,6 +42,7 @@ if ($selectedArea !== '') {
         ORDER BY s.district,p.full_name');
     $psdsQuery->execute([$selectedArea]);
     foreach ($psdsQuery->fetchAll(PDO::FETCH_ASSOC) as $person) {
+        $person = properPersonnel($person);
         $districtKey = strtolower(trim((string)$person['district']));
         $personKey = trim((string)$person['employee_id']) ?: strtolower(trim((string)$person['full_name']));
         if (!isset($districtPsds[$districtKey][$personKey]) || stripos((string)$person['school_name'], 'central') !== false) {

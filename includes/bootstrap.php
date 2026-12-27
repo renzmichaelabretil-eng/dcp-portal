@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/personnel-transfer.php';
+require_once __DIR__.'/proper-case.php';
 require_once __DIR__.'/personnel-psds.php';
 
 if (!defined('DCP_ROOT')) {

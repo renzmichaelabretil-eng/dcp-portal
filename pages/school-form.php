@@ -32,9 +32,9 @@ $schoolReturnUrl=requestReturnUrl($editSchool?'index.php?page=school-profile&id=
       <div><label>Street / Sitio</label><input id="school-street" name="street" value="<?= e($editDetails['street']??'') ?>"></div>
       <div><label>Legislative district</label><input name="legislative_district" value="<?= e($editDetails['legislative_district']??'') ?>"></div>
       <div><label>PSGC</label><input name="psgc" value="<?= e($editDetails['psgc']??'') ?>"></div>
-      <div><label>School head</label><input name="school_head" value="<?= e($editDetails['school_head']??'') ?>"></div>
-      <div><label>Inventory clerk</label><input name="inventory_clerk" value="<?= e($editDetails['inventory_clerk']??'') ?>"></div>
-      <div><label>Network administrator</label><input name="network_administrator" value="<?= e($editDetails['network_administrator']??'') ?>"></div>
+      <div><label>School head</label><input name="school_head" value="<?= e(properCaseName($editDetails['school_head']??'')) ?>"></div>
+      <div><label>Inventory clerk</label><input name="inventory_clerk" value="<?= e(properCaseName($editDetails['inventory_clerk']??'')) ?>"></div>
+      <div><label>Network administrator</label><input name="network_administrator" value="<?= e(properCaseName($editDetails['network_administrator']??'')) ?>"></div>
       <div class="wide school-coordinate-editor"><div class="coordinate-heading"><div><label>School coordinates</label><small class="field-hint">Pin the school on the map or enter both coordinates manually.</small></div><button class="btn secondary" type="button" id="open-school-map"><span class="material-symbols-outlined" aria-hidden="true">location_on</span> Pin on Map</button></div><div class="coordinate-inputs"><div><label for="school-latitude">Latitude</label><input id="school-latitude" name="latitude" type="number" min="-90" max="90" step="0.000001" value="<?= e((string)($profileLatitude??'')) ?>" placeholder="e.g. 11.243500"></div><div><label for="school-longitude">Longitude</label><input id="school-longitude" name="longitude" type="number" min="-180" max="180" step="0.000001" value="<?= e((string)($profileLongitude??'')) ?>" placeholder="e.g. 124.998200"></div></div></div>
     </div>
     <div class="actions" style="margin-top:18px"><button class="btn" type="submit">Save School Profile</button><a class="btn secondary" href="<?= e($schoolReturnUrl) ?>">Cancel</a></div>

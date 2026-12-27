@@ -11,7 +11,7 @@ $query=$pdo->prepare('SELECT s.id,s.school_id,s.school_name,s.area,s.district,d.
 $query->execute($args);$leadSchools=$query->fetchAll(PDO::FETCH_ASSOC);
 $contacts=$pdo->query('SELECT p.*,s.district FROM school_personnel p JOIN schools s ON s.id=p.school_id WHERE p.inactive=0 AND (LOWER(p.position) LIKE "%principal%" OR LOWER(p.position) LIKE "%head teacher%" OR LOWER(p.position) LIKE "%district supervisor%" OR LOWER(TRIM(p.position))="psds") ORDER BY p.full_name')->fetchAll(PDO::FETCH_ASSOC);
 $heads=[];$supervisors=[];
-foreach($contacts as $c){$position=strtolower((string)$c['position']);if(str_contains($position,'district supervisor')||trim($position)==='psds'){$key=trim((string)$c['employee_id'])?:strtolower(trim((string)$c['full_name']));$supervisors[strtolower(trim((string)$c['district']))][$key]=$c;}else{$heads[(int)$c['school_id']][]=$c;}}
+foreach($contacts as $c){$c=properPersonnel($c);$position=strtolower((string)$c['position']);if(str_contains($position,'district supervisor')||trim($position)==='psds'){$key=trim((string)$c['employee_id'])?:strtolower(trim((string)$c['full_name']));$supervisors[strtolower(trim((string)$c['district']))][$key]=$c;}else{$heads[(int)$c['school_id']][]=$c;}}
 $areas=$pdo->query('SELECT DISTINCT area FROM schools WHERE area<>"" ORDER BY area')->fetchAll(PDO::FETCH_COLUMN);
 $districtOptions=$pdo->query('SELECT DISTINCT district FROM schools WHERE district<>"" ORDER BY district')->fetchAll(PDO::FETCH_COLUMN);
 $renderContact=static function(array $person):void { ?>

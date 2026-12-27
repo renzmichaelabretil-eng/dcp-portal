@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../includes/proper-case.php';
 
 require_once __DIR__ . '/serial_lookup.php';
 
@@ -316,7 +317,7 @@ function teacherLaptopRows(PDO $pdo, int $schoolId): array
         WHERE l.school_id=? ORDER BY l.created_at DESC,l.id DESC');
     $stmt->execute([$schoolId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($rows as &$row) { $row['teacher_name'] = teacherLaptopCleanName((string)($row['teacher_name'] ?? '')); }
+    foreach ($rows as &$row) { $row['teacher_name'] = teacherLaptopCleanName((string)($row['teacher_name'] ?? '')); $row = properPersonnel($row); }
     unset($row);
     return $rows;
 }

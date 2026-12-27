@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/xlsx_reader.php';
 require_once __DIR__ . '/coordinates.php';
+require_once __DIR__ . '/../includes/proper-case.php';
 
 function inventoryCanonicalPackage(string $name, int $programYear = 0): string
 {
@@ -642,7 +643,7 @@ function extractInventoryWorkbook(string $path): array
         if ($employeeId === '' && $fullName === '' && $firstName === '' && $lastName === '') { continue; }
         if ($fullName === '') { $fullName = trim(implode(' ', array_filter([$firstName,trim((string)($record['middle_name']??'')),$lastName,trim((string)($record['suffix']??''))]))); }
         $position = trim((string)($record['position']??''));
-        $personnel[] = [
+        $personnel[] = properPersonnel([
             'employee_id'=>$employeeId,'last_name'=>$lastName,'first_name'=>$firstName,
             'middle_name'=>trim((string)($record['middle_name']??'')),'suffix'=>trim((string)($record['suffix']??'')),
             'full_name'=>$fullName,'position'=>$position,
@@ -653,7 +654,7 @@ function extractInventoryWorkbook(string $path): array
             'inactive'=>!empty($record['inactive'])?1:0,'separation_date'=>xlsxExcelDate($record['separation_date']??''),
             'separation_cause'=>trim((string)($record['separation_cause']??'')),
             'transferred_from'=>trim((string)($record['transferred_from']??'')),'transferred_to'=>trim((string)($record['transferred_to']??'')),
-        ];
+        ]);
     }
 
     $isp = null;
@@ -723,7 +724,7 @@ function inventoryDuplicateSummary(PDO $pdo, int $schoolId, array $preview): arr
     $personnelStmt = $pdo->prepare('SELECT employee_id,full_name FROM school_personnel WHERE school_id=?');
     $personnelStmt->execute([$schoolId]);
     $employeeIds=[];$personnelNames=[];
-    foreach($personnelStmt as $row){$employee=trim((string)$row['employee_id']);if($employee!==''){$employeeIds[$employee]=true;}$personnelNames[strtolower(trim((string)$row['full_name']))]=true;}
+    foreach($personnelStmt as $row){$employee=trim((string)$row['employee_id']);if($employee!==''){$employeeIds[mb_strtolower($employee,'UTF-8')]=true;}$personnelNames[mb_strtolower(trim((string)$row['full_name']),'UTF-8')]=true;}
     $counts = ['packages'=>0,'assets'=>0,'personnel'=>0];
     foreach ($preview['packages'] as $package) {
         $key=(int)$package['program_year'].'|'.strtolower(trim((string)$package['package_type']));
@@ -743,8 +744,8 @@ function inventoryDuplicateSummary(PDO $pdo, int $schoolId, array $preview): arr
         if ($existingMatch) { $counts['assets']++; }
     }
     foreach ($preview['personnel'] ?? [] as $person) {
-        $employee=trim((string)$person['employee_id']);$name=strtolower(trim((string)$person['full_name']));
-        if (($employee!==''&&isset($employeeIds[$employee]))||($employee===''&&isset($personnelNames[$name]))) { $counts['personnel']++; }
+        $employee=trim((string)$person['employee_id']);$name=mb_strtolower(trim((string)$person['full_name']),'UTF-8');
+        if (($employee!==''&&isset($employeeIds[mb_strtolower($employee,'UTF-8')]))||($employee===''&&isset($personnelNames[$name]))) { $counts['personnel']++; }
     }
     return $counts + ['workbook_asset_duplicates'=>$workbookAssetDuplicates,'exact_file'=>$exactFile,'same_day_upload'=>$priorUpload?(string)$priorUpload['imported_at']:'','has_duplicates'=>$exactFile || array_sum($counts) > 0 || $workbookAssetDuplicates>0];
 }
