@@ -3373,3 +3373,41 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
 .school-map-note { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; margin:0; padding-top:10px; color:var(--admin-muted); font-size:.8rem; }
 .school-map-note small { flex-basis:100%; color:var(--admin-faint); font-size:.72rem; }
 .school-map-note a { color:var(--admin-primary); font-weight:600; }
+
+/* Personnel lists */
+.personnel-tabs { margin:18px 0; }
+.personnel-summary { margin:14px 0 0; }
+.personnel-search { display:flex; gap:8px; align-items:center; }
+.teacher-check { margin:14px 0 0; border:1px solid var(--admin-border); border-radius:12px; background:#fff; }
+.teacher-check.needs-review { border-color:#dfaaa2; background:#fff4f2; }
+.teacher-check > summary { display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 14px; cursor:pointer; list-style:none; }
+.teacher-check > summary::-webkit-details-marker { display:none; }
+.teacher-check > summary::before { content:""; flex:0 0 auto; width:7px; height:7px; border:solid var(--brand-green); border-width:0 2px 2px 0; transform:rotate(-45deg); }
+.teacher-check[open] > summary::before { transform:rotate(45deg); }
+.teacher-check > summary:focus-visible { outline:2px solid var(--brand-green); outline-offset:2px; border-radius:12px; }
+.teacher-check > summary .badge { margin-left:auto; }
+.teacher-check > :not(summary) { margin:0 14px 12px; }
+@media screen and (max-width:760px) {
+  .personnel-tabs { flex-wrap:nowrap; margin:14px 0; padding-bottom:4px; overflow-x:auto; }
+  .personnel-tabs .btn { flex:0 0 auto; }
+  .personnel-search { flex:1 1 100%; }
+  .personnel-search input { flex:1 1 auto; min-width:0; }
+  .portal-table-tools:has(+ .people-list) > :not(.workspace-table-caption) { display:none; }
+  .portal-table-tools:has(+ .people-list) { margin-top:14px; }
+  .people-list.people-list { max-height:none!important; overflow:visible!important; border-bottom:0!important; }
+  .people-list table,.people-list tbody { display:block; }
+  .people-list thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .people-list tbody tr { display:block; position:relative; margin-top:10px; padding:12px 14px; border:1px solid var(--admin-border); border-radius:12px; background:#fff; }
+  .people-list.people-list tbody td:not([hidden]) { display:block; position:static; width:auto; min-width:0; max-width:none; padding:0!important; border:0!important; background:none!important; text-align:left; overflow-wrap:anywhere; }
+  .people-list.people-list tbody td[data-label] { display:grid; grid-template-columns:62px minmax(0,1fr); column-gap:8px; margin-top:9px; }
+  .people-list.people-list tbody td[data-label][hidden] { display:none; }
+  .people-list td[data-label]::before { content:attr(data-label); grid-row:1 / span 4; color:var(--admin-muted); font-size:12px; }
+  .people-list td[data-label] > * { grid-column:2; justify-self:start; }
+  .people-list.people-list tbody td[data-column-kind="actions"] { position:absolute; top:6px; right:8px; }
+  .people-list.people-list td[data-column-kind="actions"] .btn { min-width:44px; min-height:44px!important; display:inline-flex; align-items:center; justify-content:center; color:var(--admin-primary)!important; }
+  .people-list.people-list.people-list tbody td:first-child { padding-right:52px!important; }
+  .people-list.has-select tbody tr:not(:has(td.empty)) { padding-left:46px; }
+  .people-list.has-select.has-select tbody td:first-child:not(.empty) { position:absolute; top:12px; left:12px; }
+  .people-list.people-list.people-list.has-select tbody td:nth-child(2) { padding-right:52px!important; }
+  .people-list .receipt-check { width:22px; height:22px; }
+}

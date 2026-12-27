@@ -71,7 +71,7 @@
     const details = document.createElement('details'); details.className = 'workspace-filters';
     const summary = document.createElement('summary');
     const fields = document.createElement('div'); fields.className = 'workspace-filter-fields';
-    const refresh = () => { const count = selects.filter(el => el.selectedIndex > 0).length; summary.textContent = count ? `Filters · ${count} active` : 'Filters'; };
+    const refresh = () => { const count = selects.filter(el => el.selectedIndex > 0).length; const name = form.dataset.filtersLabel || 'Filters'; summary.textContent = count ? `${name} · ${count} active` : name; };
     details.append(summary, fields); selects[0].before(details);
     selects.forEach(select => {
       const label = document.createElement('label');
