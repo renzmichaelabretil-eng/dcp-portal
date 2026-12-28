@@ -2798,8 +2798,7 @@ input:focus,select:focus,textarea:focus { border-color:var(--brand-green)!import
 #internet-map-canvas path:focus { outline:none; }
 .internet-map-tiles { filter:grayscale(1) opacity(.45); }
 .internet-map-hint { position:absolute; z-index:1000; top:12px; right:12px; margin:0; padding:7px 12px; border-radius:9px; color:var(--admin-text); background:var(--admin-surface); box-shadow:0 1px 6px rgba(0,0,0,.18); font-size:.8rem; font-weight:600; pointer-events:none; }
-.internet-map-label { box-sizing:border-box; padding:3px 4px; border-radius:7px; color:#191919; background:rgba(255,255,255,.88); box-shadow:0 1px 3px rgba(0,0,0,.22); font-size:11px; font-weight:600; line-height:14px; text-align:center; white-space:nowrap; }
-.internet-map-label b { display:block; font-size:12px; font-weight:800; }
+.internet-map-label { color:#191919; font-size:11px; font-weight:700; line-height:18px; text-align:center; white-space:nowrap; text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff; }
 .internet-map-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:14px 0 12px; color:var(--admin-text); font-size:.875rem; }
 .internet-map-legend ul { display:flex; flex-wrap:wrap; gap:8px 18px; margin:0; padding:0; list-style:none; }
 .internet-map-legend li { display:inline-flex; align-items:center; gap:7px; }
