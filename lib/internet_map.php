@@ -2,8 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/coordinates.php';
 
-/** Speed bands in Mbps: [lowest speed in the band, label]. The middle band holds about half of all tested schools. */
-const INTERNET_SPEED_BANDS = [[0, 'Under 5 Mbps'], [5, '5 to 15 Mbps'], [15, '15 to 50 Mbps'], [50, '50 to 100 Mbps'], [100, '100 Mbps and up']];
+/** Speed levels in Mbps: [lowest speed in the level, label]. Used for both districts and schools. */
+const INTERNET_SPEED_BANDS = [[0, 'Very slow: under 10 Mbps'], [10, 'Slow: 10 to 25 Mbps'], [25, 'Fair: 25 to 50 Mbps'], [50, 'Fast: 50 Mbps and up']];
 
 /**
  * One record per school: its internet status and its fastest measured download speed.
@@ -66,11 +66,11 @@ function internetMapDistricts(array $records): array
     $districts = [];
     foreach ($records as $record) {
         $key = $record['area'] . '|' . $record['district'];
-        $districts[$key] ??= ['area' => $record['area'], 'district' => $record['district'], 'schools' => 0, 'speeds' => [], 'under5' => 0, 'underserved' => 0, 'unserved' => 0];
+        $districts[$key] ??= ['area' => $record['area'], 'district' => $record['district'], 'schools' => 0, 'speeds' => [], 'under10' => 0, 'underserved' => 0, 'unserved' => 0];
         $districts[$key]['schools']++;
         if ($record['speed'] !== null) {
             $districts[$key]['speeds'][] = $record['speed'];
-            if ($record['speed'] < 5) { $districts[$key]['under5']++; }
+            if ($record['speed'] < 10) { $districts[$key]['under10']++; }
         }
         if ($record['rank'] === 2) { $districts[$key]['underserved']++; }
         if ($record['rank'] < 2) { $districts[$key]['unserved']++; }
