@@ -10,6 +10,7 @@ require __DIR__ . '/lib/simple_pdf.php';
 require __DIR__ . '/lib/teacher_laptops.php';
 require_once __DIR__ . '/lib/coordinates.php';
 require __DIR__ . '/lib/inventory_importer.php';
+require __DIR__ . '/lib/ict_items_import.php';
 require __DIR__ . '/lib/school_portal.php';
 require __DIR__ . '/lib/r8_functional_report.php';
 $presenceHelper = __DIR__ . '/lib/online_presence.php';
@@ -1534,6 +1535,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($returnUrl);
     }
 
+    if (in_array($action, ['preview_ict_items', 'confirm_ict_items', 'cancel_ict_items'], true)) {
+        $schoolId = (int)(filter_input(INPUT_POST, 'school_id', FILTER_VALIDATE_INT) ?: 0);
+        $returnUrl = 'index.php?page=school-profile&id='.$schoolId.'&section=assets';
+        $preview = $_SESSION['ict_items_preview'] ?? null;
+        if ($action !== 'confirm_ict_items') { unset($_SESSION['ict_items_preview']); }
+        try {
+            if ($action === 'preview_ict_items') {
+                $upload = $_FILES['csv_file'] ?? null;
+                if (!$upload || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$upload['tmp_name'])) { throw new RuntimeException('Choose the ICT items report CSV file.'); }
+                if ((int)$upload['size'] > 5 * 1024 * 1024) { throw new RuntimeException('The file is larger than 5 MB.'); }
+                $_SESSION['ict_items_preview'] = readIctItemsReport((string)$upload['tmp_name']) + ['school_id' => $schoolId, 'file' => basename((string)$upload['name']), 'token' => bin2hex(random_bytes(8))];
+                redirect($returnUrl.'#ict-items-import');
+            }
+            if ($action === 'confirm_ict_items') {
+                if (!$preview || (int)$preview['school_id'] !== $schoolId || !hash_equals((string)$preview['token'], (string)($_POST['token'] ?? ''))) { throw new RuntimeException('The preview expired. Upload the file again.'); }
+                $result = importIctItems($pdo, $schoolId, $preview['items'], (array)($_POST['packages'] ?? []));
+                unset($_SESSION['ict_items_preview']);
+                $skippedRows = array_merge($preview['problems'], $result['skipped']);
+                flash($result['added'].' items added, '.$result['updated'].' updated, '.count($skippedRows).' skipped.'.($skippedRows ? ' '.implode('. ', array_slice($skippedRows, 0, 5)).'.' : ''), $skippedRows ? 'error' : 'success');
+            }
+        } catch (Throwable $error) {
+            flash('ICT items were not imported: '.$error->getMessage(), 'error');
+        }
+        redirect($returnUrl.'#asset-inventory');
+    }
+
     if ($action === 'preview_inventory_workbook') {
         $uploadMode=($_POST['upload_mode']??'review')==='fast'?'fast':'review';
         $fastOverwrite=($_POST['fast_overwrite']??'1')==='1';
@@ -2881,6 +2908,7 @@ $pageTitles = [
       <section class="panel" id="asset-inventory">
         <div class="panel-head"><div><h2>Serialized ICT asset inventory</h2><p class="subtitle"><?= number_format(count($assets)) ?> individual asset<?= count($assets)===1?'':'s' ?> linked to package records</p></div><div class="actions"><a class="btn secondary" href="index.php?action=export_equipment_report&amp;school_id=<?= $schoolDbId ?>"><span class="button-icon-symbol" aria-hidden="true">download</span>Generate Equipment Report</a><?php if($receipts): ?><a class="btn secondary" href="<?= e(withReturnUrl('index.php?page=asset-bulk-upload&receipt_id='.(int)$receipts[0]['id'],$schoolProfileReturnUrl)) ?>"><span class="button-icon-symbol" aria-hidden="true">upload_file</span>Bulk Upload Assets</a><a class="btn" href="<?= e(withReturnUrl('index.php?page=asset-form&receipt_id='.(int)$receipts[0]['id'],$schoolProfileReturnUrl)) ?>"><span class="button-icon-symbol" aria-hidden="true">add</span>Add Asset</a><?php endif; ?></div></div>
         <div class="summary-strip"><span class="summary-chip"><strong><?= number_format(count($assets)) ?></strong> recorded assets</span><span class="summary-chip"><strong><?= number_format($serviceableAssets) ?></strong> serviceable / functional</span><span class="summary-chip"><strong>₱<?= number_format($assetValue,2) ?></strong> recorded acquisition value</span></div>
+        <?php require __DIR__ . '/includes/ict-items-import.php'; ?>
         <form method="post" id="admin-asset-bulk-form" class="panel" style="display:none" onsubmit="return confirm('Apply checked fields to selected assets?');"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="bulk_update_assets"><input type="hidden" name="school_id" value="<?= $schoolDbId ?>"><div class="panel-head"><div><h3>Bulk edit</h3><p class="subtitle"><strong data-bulk-count>0</strong> assets selected</p></div><div class="actions"><button type="button" class="btn secondary small" data-select-all-assets>All</button><button type="button" class="btn secondary small" data-select-same-model>Same model</button><button type="button" class="btn secondary small" data-clear-assets>Clear</button></div></div><div class="form-grid"><?php foreach(['brand'=>'Brand','model'=>'Model','specifications'=>'Specifications','acquisition_cost'=>'Cost','warranty_end'=>'Warranty','current_location'=>'Location','accountable_officer'=>'Accountable person','end_user'=>'End user','supplier'=>'Supplier','condition_status'=>'Condition','disposition_status'=>'Disposition','remarks'=>'Remarks'] as $field=>$label): ?><div><label><input type="checkbox" name="apply_fields[]" value="<?= $field ?>"> <?= $label ?></label><?php if($field==='condition_status'): ?><select name="condition_status" aria-label="New condition"><?php foreach(['Not Yet Inspected','Functional','Serviceable','For Repair','Partially Functional','Unserviceable','For Replacement'] as $condition): ?><option><?= e($condition) ?></option><?php endforeach; ?></select><?php else: ?><input name="<?= $field ?>" aria-label="New <?= e(strtolower($label)) ?>" <?= $field==='warranty_end'?'type="date"':'' ?>><?php endif; ?></div><?php endforeach; ?></div><div class="actions" style="margin-top:12px"><button class="btn">Update selected</button></div></form>
         <div class="table-wrap"><table><thead><tr><th>Select</th><th>Asset / Package</th><th>Property / Serial</th><th>Brand / Model</th><th>Location</th><th>Accountable Person</th><th>End User</th><th>Cost</th><th>Warranty</th><th>Condition</th><th>Actions</th></tr></thead><tbody>
         <?php $highlightAssetIds=dcpHighlightIds((string)($_GET['highlight_asset']??'')); foreach($assets as $asset): ?><tr id="asset-row-<?= (int)$asset['id'] ?>"<?= isset($highlightAssetIds[(int)$asset['id']])?' class="row-highlight"':'' ?>><td><strong><?= e($asset['item_type']) ?></strong><div class="muted"><?= e($asset['package_type']) ?> · <?= e(packageYear($asset['program_year'])) ?></div></td><td><?= e($asset['property_no'] ?: 'No property number') ?><div class="muted"><?= e($asset['serial_no'] ?: 'No serial number') ?></div></td><td><?= e($asset['brand'] ?: '—') ?><div class="muted"><?= e($asset['model'] ?: '—') ?></div></td><td><?= e($asset['current_location'] ?: 'Not recorded') ?></td><td><strong><?= e(properCaseName($asset['accountable_officer']) ?: 'Not recorded') ?></strong></td><td><?= e(properCaseName($asset['end_user']) ?: 'Not recorded') ?></td><td><?= $asset['acquisition_cost']!==null?'₱'.number_format((float)$asset['acquisition_cost'],2):'—' ?></td><td><?= e(packageDate($asset['warranty_end'])) ?></td><td><span class="badge <?= statusClass($asset['condition_status']) ?>"><?= e($asset['condition_status']) ?></span><div class="muted"><?= e($asset['disposition_status'] ?: '') ?></div></td><td><div class="actions"><a class="btn secondary small" href="<?= e(withReturnUrl('index.php?page=asset-form&id='.(int)$asset['id'],$schoolProfileReturnUrl)) ?>">Edit</a><form method="post" onsubmit="return confirm('Delete this asset record?')"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="delete_asset"><input type="hidden" name="id" value="<?= $asset['id'] ?>"><input type="hidden" name="school_id" value="<?= $schoolDbId ?>"><input type="hidden" name="return_url" value="<?= e($schoolProfileReturnUrl) ?>"><button class="btn danger small">Delete</button></form></div></td></tr><?php endforeach; ?>
