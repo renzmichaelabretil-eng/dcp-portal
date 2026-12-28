@@ -5,6 +5,7 @@ require __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/schools_by_district.php';
 require __DIR__ . '/lib/school_map.php';
+require __DIR__ . '/lib/internet_map.php';
 require __DIR__ . '/lib/simple_pdf.php';
 require __DIR__ . '/lib/teacher_laptops.php';
 require_once __DIR__ . '/lib/coordinates.php';
@@ -18,7 +19,7 @@ $pdo = db();
 $page = $_GET['page'] ?? 'dashboard';
 $schedulerRequested = $page === 'scheduler' || ($_POST['action'] ?? '') === 'save_schedule' || ($_GET['action']??'')==='export_schedules';
 if ($schedulerRequested) { require_once __DIR__ . '/lib/scheduler.php'; }
-$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'schools-by-district', 'school-map', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
+$allowedPages = ['dashboard', 'area-upload-progress', 'division-devices', 'districts-by-area', 'schools-by-district', 'school-map', 'internet-map', 'leadership-directory', 'schools', 'school-form', 'monitoring', 'school-profile', 'device-dashboard', 'device-audit', 'personnel-form', 'personnel-directory', 'teacher-laptops', 'connectivity-directory', 'connectivity-bulk-upload', 'inventory-mismatches', 'ledger', 'package-recipients', 'allocation-planner', 'data-quality', 'school-submissions', 'school-access', 'school-access-history', 'admins', 'online-accounts', 'receipt-form', 'asset-form', 'asset-bulk-upload', 'inventory-import', 'bulk-upload', 'reports'];
 $allowedPages[] = 'scheduler';
 if (!in_array($page, $allowedPages, true)) {
     $page = 'dashboard';
@@ -2112,6 +2113,7 @@ $pageTitles = [
     'monitoring' => ['School ICT Monitoring', 'Review ICT coverage and school records from 2015 onward'],
     'leadership-directory' => ['School Leadership Directory', 'School leadership and ICT contacts for DCP coordination'],
     'school-map' => ['School Map', 'Barangay borders, school districts and school locations in Leyte'],
+    'internet-map' => ['Internet Map', 'Internet speed and access of schools across Leyte'],
     'schools-by-district' => ['Schools by District', 'Every school listed under its district, ready to download'],
     'districts-by-area' => ['Districts by Area', 'Compare elementary and secondary schools across each district'],
     'scheduler' => ['Scheduler', 'Browse schedules by week, day, date range, area and district'],
@@ -2152,7 +2154,7 @@ $pageTitles = [
   <link rel="shortcut icon" href="assets/images/favicon/favicon.ico?v=20261130">
   <link rel="apple-touch-icon" href="assets/images/favicon/apple-touch-icon.png?v=20261130">
   <?php dcpStyles(); ?>
-  <?php if($page==='school-form'): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""><?php endif; ?>
+  <?php if(in_array($page,['school-form','internet-map'],true)): ?><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""><?php endif; ?>
 </head>
 <body class="<?= $modalMode ? 'admin-modal-page' : '' ?>">
 <div class="layout">
@@ -2171,6 +2173,7 @@ $pageTitles = [
         <a class="<?= $page === 'districts-by-area' ? 'active' : '' ?>" href="index.php?page=districts-by-area"><span class="icon" aria-hidden="true">map</span><span>Districts by Area</span></a>
         <a class="<?= $page === 'schools-by-district' ? 'active' : '' ?>" href="index.php?page=schools-by-district"><span class="icon" aria-hidden="true">table_view</span><span>Schools by District</span></a>
         <a class="<?= $page === 'school-map' ? 'active' : '' ?>" href="index.php?page=school-map"><span class="icon" aria-hidden="true">location_on</span><span>School Map</span></a>
+        <a class="<?= $page === 'internet-map' ? 'active' : '' ?>" href="index.php?page=internet-map"><span class="icon" aria-hidden="true">wifi</span><span>Internet Map</span></a>
         <a class="<?= $page === 'leadership-directory' ? 'active' : '' ?>" href="index.php?page=leadership-directory"><span class="icon" aria-hidden="true">contact_phone</span><span>School Leadership</span></a>
         <a class="<?= $page === 'scheduler' ? 'active' : '' ?>" href="index.php?page=scheduler"><span class="icon" aria-hidden="true">calendar_month</span><span>Scheduler</span></a>
         <a class="<?= navClass('monitoring', $page) ?>" href="index.php?page=monitoring"><span class="icon" aria-hidden="true">fact_check</span><span>School Monitoring</span></a>
@@ -2368,7 +2371,7 @@ $pageTitles = [
         </div>
       </section>
       <section class="panel dashboard-snapshot-panel dashboard-connectivity">
-        <div class="panel-head"><div><h2>School internet access</h2><p class="subtitle">Connectivity status based on uploaded ISP accounts, speed tests, signal quality, and service ratings.</p></div></div>
+        <div class="panel-head"><div><h2>School internet access</h2><p class="subtitle">Connectivity status based on uploaded ISP accounts, speed tests, signal quality, and service ratings.</p></div><a class="btn secondary" href="index.php?page=internet-map">Open Internet Map</a></div>
         <div class="cards">
           <a class="card card-link" href="index.php?page=connectivity-directory&status=connected"><span>Connected Schools</span><strong><?= number_format((int)$internet['connected']) ?></strong><small>connection recorded without an underserved indicator · View list</small></a>
           <a class="card card-link" href="index.php?page=connectivity-directory&status=underserved"><span>Underserved Schools</span><strong><?= number_format((int)$internet['underserved']) ?></strong><small>slow, weak, or poorly rated connection · View list</small></a>
@@ -2551,6 +2554,8 @@ $pageTitles = [
         require __DIR__ . '/pages/leadership-directory.php';
     elseif ($page === 'school-map'):
         require __DIR__ . '/pages/school-map.php';
+    elseif ($page === 'internet-map'):
+        require __DIR__ . '/pages/internet-map.php';
     elseif ($page === 'schools-by-district'):
         require __DIR__ . '/pages/schools-by-district.php';
     elseif ($page === 'districts-by-area'):
